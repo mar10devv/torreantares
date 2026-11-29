@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState, useMemo } from "react";
+import { soloNumero } from "./IngresoModals";
 import {
   ArrowLeft,
   Plus,
   Search,
-  MoreVertical,
+  MoreHorizontal,
   Pencil,
   Trash2,
   X,
@@ -23,6 +24,7 @@ import {
   generarProximoNumeroFacturaEnDB,
 } from "../lib/firebase";
 import { CONFIG_FACTURA } from "./Facturas";
+import { tinte } from "../lib/modulos";
 
 interface Usuario {
   nombre: string;
@@ -142,8 +144,8 @@ async function crearFacturaDeControlTag(
 }
 
 const inputClass =
-  "w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm text-white outline-none transition placeholder:text-gray-500 focus:outline-2 focus:outline-blue-500";
-const labelClass = "mb-1 block text-xs font-medium text-gray-400";
+  "w-full rounded-lg border border-line bg-bg px-3 py-2 text-sm text-fg outline-none transition placeholder:text-subtle focus:border-line-strong";
+const labelClass = "mb-1 block text-xs font-medium text-muted";
 
 /* ---------------------------------------------------------- */
 /* Tarjeta de registro: clickeable (abre el detalle) + menú      */
@@ -152,11 +154,13 @@ const labelClass = "mb-1 block text-xs font-medium text-gray-400";
 
 function RegistroCard({
   registro,
+  orden,
   onClick,
   onEditar,
   onEliminar,
 }: {
   registro: RegistroControlTag;
+  orden: number;
   onClick: () => void;
   onEditar: () => void;
   onEliminar: () => void;
@@ -176,48 +180,51 @@ function RegistroCard({
 
   const esControl = registro.tipo === "control";
   const esPagado = registro.estadoPago === "pagado";
+  // Control = rojo, tag = índigo (hex planos: Chrome 109 no tiene color-mix)
+  const color = esControl ? "#dc4a4a" : "#6a5fd6";
 
   return (
-    <div className="relative">
+    <div
+      className="aparecer group/reg relative"
+      style={{ "--delay": `${Math.min(orden * 25, 400)}ms` } as React.CSSProperties}
+    >
       <button
         onClick={onClick}
-        className="flex w-full items-start gap-4 rounded-2xl border border-white/10 bg-white/[0.03] p-4 pr-12 text-left transition hover:bg-white/[0.06] active:scale-[0.99]"
+        className="flex w-full items-center gap-4 rounded-2xl border border-line bg-surface p-3.5 pr-14 text-left shadow-soft transition-[transform,border-color] duration-150 hover:-translate-y-px hover:border-line-strong"
       >
         <div
-          className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-sm font-bold ${
-            esControl ? "bg-[rgba(239,68,68,0.2)] text-red-300" : "bg-[rgba(99,102,241,0.2)] text-indigo-300"
-          }`}
+          className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl"
+          style={{ backgroundColor: tinte(color, 0.12), color }}
         >
-          {registro.apartamento}
+          <span className="font-display text-[22px] leading-none tabular-nums">{registro.apartamento}</span>
         </div>
 
         <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <p className="truncate text-base font-semibold text-white">
+          <div className="flex items-center gap-2">
+            <p className="truncate text-[15px] font-medium tracking-tight">
               {registro.nombre} {registro.apellido}
             </p>
             <span
-              className={`whitespace-nowrap rounded-full px-2.5 py-0.5 text-[11px] font-medium ${
-                esControl ? "bg-[rgba(239,68,68,0.15)] text-red-400" : "bg-[rgba(99,102,241,0.15)] text-indigo-400"
-              }`}
+              className="flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-medium"
+              style={{ backgroundColor: tinte(color, 0.12), color }}
             >
+              {esControl ? <KeyRound size={11} strokeWidth={2} /> : <TagIcon size={11} strokeWidth={2} />}
               {TIPO_LABEL[registro.tipo]}
-            </span>
-            <span
-              className={`whitespace-nowrap rounded-full px-2.5 py-0.5 text-[11px] font-medium ${
-                esPagado ? "bg-[rgba(16,185,129,0.15)] text-emerald-400" : "bg-[rgba(234,179,8,0.15)] text-yellow-400"
-              }`}
-            >
-              {ESTADO_PAGO_LABEL[registro.estadoPago]}
-              {!esPagado && registro.monto ? ` · $${registro.monto}` : ""}
             </span>
           </div>
 
-          {registro.numeroSerie && (
-            <p className="mt-1.5 flex items-center gap-1 text-xs text-gray-400">
-              <Hash size={12} /> {registro.numeroSerie}
-            </p>
-          )}
+          <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-0.5 text-[13px] text-muted">
+            <span className={`flex items-center gap-1.5 ${esPagado ? "text-ok" : "text-warn"}`}>
+              <span className={`h-1.5 w-1.5 rounded-full ${esPagado ? "bg-ok-solid" : "bg-warn-solid"}`} />
+              {ESTADO_PAGO_LABEL[registro.estadoPago]}
+              {!esPagado && registro.monto ? ` · $${registro.monto}` : ""}
+            </span>
+            {registro.numeroSerie && (
+              <span className="flex items-center gap-1 font-mono text-[12.5px]">
+                <Hash size={12} strokeWidth={1.75} className="text-subtle" /> {registro.numeroSerie}
+              </span>
+            )}
+          </div>
         </div>
       </button>
 
@@ -226,25 +233,28 @@ function RegistroCard({
           e.stopPropagation();
           setMenuAbierto((prev) => !prev);
         }}
-        className="absolute right-2 top-2 rounded-full p-1.5 text-gray-400 transition hover:bg-white/10 hover:text-white"
+        aria-label="Opciones"
+        className={`absolute right-3 top-1/2 -translate-y-1/2 rounded-full p-2 text-subtle transition hover:bg-bg hover:text-fg ${
+          menuAbierto ? "opacity-100" : "opacity-0 group-hover/reg:opacity-100 focus:opacity-100"
+        }`}
       >
-        <MoreVertical size={18} />
+        <MoreHorizontal size={18} strokeWidth={1.75} />
       </button>
 
       {menuAbierto && (
         <div
           ref={menuRef}
           onClick={(e) => e.stopPropagation()}
-          className="absolute right-2 top-11 z-10 w-52 overflow-hidden rounded-xl border border-white/10 bg-[#171b22] shadow-2xl"
+          className="aparecer absolute right-3 top-[calc(50%+22px)] z-20 w-48 overflow-hidden rounded-xl border border-line bg-surface p-1 shadow-lift"
         >
           <button
             onClick={() => {
               setMenuAbierto(false);
               onEditar();
             }}
-            className="flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm text-white transition hover:bg-white/10"
+            className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm transition hover:bg-bg"
           >
-            <Pencil size={15} />
+            <Pencil size={14} strokeWidth={1.75} className="text-muted" />
             Editar datos
           </button>
           <button
@@ -252,9 +262,9 @@ function RegistroCard({
               setMenuAbierto(false);
               onEliminar();
             }}
-            className="flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm text-red-400 transition hover:bg-white/10"
+            className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm text-err transition hover:bg-bg"
           >
-            <Trash2 size={15} />
+            <Trash2 size={14} strokeWidth={1.75} />
             Eliminar registro
           </button>
         </div>
@@ -350,28 +360,28 @@ function RegistroModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-md"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-overlay p-4 "
       onClick={onClose}
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-3xl border border-white/10 bg-[#171b22]/95 p-6 shadow-2xl backdrop-blur-2xl sm:p-8"
+        className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-3xl border border-line bg-surface p-6 shadow-lift sm:p-8"
       >
         <div className="mb-6 flex items-start justify-between">
-          <h2 className="text-xl font-bold text-white">{titulo}</h2>
-          <button onClick={onClose} className="rounded-full p-2 transition hover:bg-white/10">
-            <X className="text-white" size={20} />
+          <h2 className="font-display text-[32px] leading-none tracking-tight text-fg">{titulo}</h2>
+          <button onClick={onClose} className="rounded-full p-2 transition hover:bg-bg">
+            <X className="text-fg" size={20} />
           </button>
         </div>
 
         <div className="flex flex-col gap-3">
           {/* Tipo: Control o Tag */}
-          <div className="flex rounded-xl border border-white/10 bg-white/5 p-1">
+          <div className="flex rounded-xl border border-line bg-bg p-1">
             <button
               type="button"
               onClick={() => setTipo("control")}
               className={`flex flex-1 items-center justify-center gap-1.5 rounded-lg px-4 py-2 text-sm font-medium transition ${
-                tipo === "control" ? "bg-red-600 text-white" : "text-gray-400 hover:text-white"
+                tipo === "control" ? "bg-err-solid text-white" : "text-muted hover:text-fg"
               }`}
             >
               <KeyRound size={15} />
@@ -381,7 +391,7 @@ function RegistroModal({
               type="button"
               onClick={() => setTipo("tag")}
               className={`flex flex-1 items-center justify-center gap-1.5 rounded-lg px-4 py-2 text-sm font-medium transition ${
-                tipo === "tag" ? "bg-indigo-600 text-white" : "text-gray-400 hover:text-white"
+                tipo === "tag" ? "bg-fg text-bg" : "text-muted hover:text-fg"
               }`}
             >
               <TagIcon size={15} />
@@ -424,7 +434,7 @@ function RegistroModal({
 
           <div>
             <label className={labelClass}>
-              Número de serie <span className="text-gray-500">· opcional</span>
+              Número de serie <span className="text-subtle">· opcional</span>
             </label>
             <input
               type="text"
@@ -436,12 +446,12 @@ function RegistroModal({
           </div>
 
           {/* Estado de pago */}
-          <div className="flex rounded-xl border border-white/10 bg-white/5 p-1">
+          <div className="flex rounded-xl border border-line bg-bg p-1">
             <button
               type="button"
               onClick={() => setEstadoPago("pendiente")}
               className={`flex flex-1 items-center justify-center gap-1.5 rounded-lg px-4 py-2 text-sm font-medium transition ${
-                estadoPago === "pendiente" ? "bg-yellow-600 text-white" : "text-gray-400 hover:text-white"
+                estadoPago === "pendiente" ? "bg-warn-solid text-white" : "text-muted hover:text-fg"
               }`}
             >
               <CircleDollarSign size={15} />
@@ -451,7 +461,7 @@ function RegistroModal({
               type="button"
               onClick={() => setEstadoPago("pagado")}
               className={`flex flex-1 items-center justify-center gap-1.5 rounded-lg px-4 py-2 text-sm font-medium transition ${
-                estadoPago === "pagado" ? "bg-emerald-600 text-white" : "text-gray-400 hover:text-white"
+                estadoPago === "pagado" ? "bg-ok-solid text-white" : "text-muted hover:text-fg"
               }`}
             >
               <Check size={15} />
@@ -464,11 +474,12 @@ function RegistroModal({
             <div>
               <label className={labelClass}>Monto a cobrar</label>
               <input
-                type="number"
-                inputMode="decimal"
+                type="text"
+                inputMode="numeric"
                 value={monto}
                 onChange={(e) => {
-                  setMonto(e.target.value);
+                  // texto y no type="number": la rueda del mouse no cambia el monto
+                  setMonto(soloNumero(e.target.value));
                   setMontoTocado(true);
                 }}
                 placeholder="Ej: 1500"
@@ -481,14 +492,14 @@ function RegistroModal({
             <button
               onClick={onClose}
               disabled={enviando}
-              className="flex-1 rounded-lg border border-white/10 px-3 py-2.5 text-sm text-white transition hover:bg-white/10 disabled:opacity-50"
+              className="flex-1 rounded-lg border border-line px-3 py-2.5 text-sm text-fg transition hover:bg-bg disabled:opacity-50"
             >
               Cancelar
             </button>
             <button
               onClick={handleConfirmar}
               disabled={enviando}
-              className="flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-blue-600 px-3 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-500 disabled:opacity-50"
+              className="flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-fg px-3 py-2.5 text-sm font-semibold text-bg transition hover:opacity-90 disabled:opacity-50"
             >
               <Check size={16} />
               {enviando ? "Guardando…" : "Guardar"}
@@ -520,44 +531,44 @@ function RegistroDetalleModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-md"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-overlay p-4 "
       onClick={onClose}
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="relative w-full max-w-sm rounded-3xl border border-white/10 bg-[#171b22]/95 p-8 text-center shadow-2xl backdrop-blur-2xl"
+        className="relative w-full max-w-sm rounded-3xl border border-line bg-surface p-8 text-center shadow-lift "
       >
         <button
           onClick={onClose}
-          className="absolute right-4 top-4 rounded-full p-2 transition hover:bg-white/10"
+          className="absolute right-4 top-4 rounded-full p-2 transition hover:bg-bg"
         >
-          <X className="text-white" size={20} />
+          <X className="text-fg" size={20} />
         </button>
 
         <div
           className={`mx-auto flex h-20 w-20 items-center justify-center rounded-full ${
-            esControl ? "bg-red-600/20 text-red-300" : "bg-indigo-600/20 text-indigo-300"
+            esControl ? "bg-err-soft text-err" : "bg-bg text-[#4f6bed]"
           }`}
         >
           {esControl ? <KeyRound size={34} /> : <TagIcon size={34} />}
         </div>
 
-        <h2 className="mt-4 text-2xl font-bold leading-tight text-white">
+        <h2 className="mt-4 font-display text-[32px] leading-none tracking-tight text-fg">
           {registro.nombre} {registro.apellido}
         </h2>
-        <p className="mt-0.5 text-base text-gray-300">Depto {registro.apartamento}</p>
+        <p className="mt-0.5 text-base text-fg">Depto {registro.apartamento}</p>
 
         <div className="mt-4 flex items-center justify-center gap-2">
           <span
             className={`rounded-full px-3 py-1 text-xs font-medium ${
-              esControl ? "bg-[rgba(239,68,68,0.15)] text-red-400" : "bg-[rgba(99,102,241,0.15)] text-indigo-400"
+              esControl ? "bg-[rgba(239,68,68,0.15)] text-err" : "bg-[rgba(99,102,241,0.15)] text-[#4f6bed]"
             }`}
           >
             {TIPO_LABEL[registro.tipo]}
           </span>
           <span
             className={`rounded-full px-3 py-1 text-xs font-medium ${
-              esPagado ? "bg-[rgba(16,185,129,0.15)] text-emerald-400" : "bg-[rgba(234,179,8,0.15)] text-yellow-400"
+              esPagado ? "bg-[rgba(16,185,129,0.15)] text-ok" : "bg-[rgba(234,179,8,0.15)] text-warn"
             }`}
           >
             {ESTADO_PAGO_LABEL[registro.estadoPago]}
@@ -566,12 +577,12 @@ function RegistroDetalleModal({
         </div>
 
         {registro.numeroSerie ? (
-          <p className="mt-5 flex items-center justify-center gap-1.5 text-sm text-gray-400">
+          <p className="mt-5 flex items-center justify-center gap-1.5 text-sm text-muted">
             <Hash size={14} />
-            N.º de serie: <span className="text-gray-200">{registro.numeroSerie}</span>
+            N.º de serie: <span className="text-fg">{registro.numeroSerie}</span>
           </p>
         ) : (
-          <p className="mt-5 text-sm text-gray-500">No se cargó número de serie.</p>
+          <p className="mt-5 text-sm text-subtle">No se cargó número de serie.</p>
         )}
 
         {/* Solo se muestra si está pendiente: permite cobrarlo y pasarlo
@@ -580,7 +591,7 @@ function RegistroDetalleModal({
           <button
             onClick={onMarcarComoPagado}
             disabled={marcandoPago}
-            className="mt-6 flex w-full items-center justify-center gap-2 rounded-lg bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-500 disabled:opacity-50"
+            className="mt-6 flex w-full items-center justify-center gap-2 rounded-lg bg-ok-solid px-4 py-2.5 text-sm font-semibold text-white transition hover:opacity-90 disabled:opacity-50"
           >
             <Check size={16} />
             {marcandoPago ? "Guardando…" : "Marcar como pagado"}
@@ -762,14 +773,29 @@ export default function ControlTag({ usuario, onVolver, onListo }: ControlTagPro
 
   const query = normalizar(busqueda.trim());
 
+  const [filtro, setFiltro] = useState<"todos" | TipoControlTag | "pendiente">("todos");
+
+  const conteo = useMemo(
+    () => ({
+      todos: registros.length,
+      control: registros.filter((r) => r.tipo === "control").length,
+      tag: registros.filter((r) => r.tipo === "tag").length,
+      pendiente: registros.filter((r) => r.estadoPago === "pendiente").length,
+    }),
+    [registros]
+  );
+
   const registrosFiltrados = useMemo(() => {
-    if (!query) return registros;
-    return registros.filter((r) => {
+    const porFiltro = registros.filter((r) =>
+      filtro === "todos" ? true : filtro === "pendiente" ? r.estadoPago === "pendiente" : r.tipo === filtro
+    );
+    if (!query) return porFiltro;
+    return porFiltro.filter((r) => {
       const nombreCompleto = normalizar(`${r.nombre} ${r.apellido}`);
       const serie = normalizar(r.numeroSerie ?? "");
       return nombreCompleto.includes(query) || r.apartamento.includes(query) || serie.includes(query);
     });
-  }, [registros, query]);
+  }, [registros, query, filtro]);
 
   const listaOrdenada = useMemo(
     () => [...registrosFiltrados].sort((a, b) => a.apartamento.localeCompare(b.apartamento, undefined, { numeric: true })),
@@ -777,65 +803,115 @@ export default function ControlTag({ usuario, onVolver, onListo }: ControlTagPro
   );
 
   return (
-    <main className="flex min-h-screen flex-col items-center bg-[#0d1117] px-4 py-12 text-white sm:px-6 sm:py-16">
-      <div className="mb-8 flex w-full max-w-2xl items-center justify-between">
-        <button
-          onClick={onVolver}
-          className="flex items-center gap-2 rounded-xl border border-white/10 px-4 py-2.5 text-sm text-white transition hover:bg-white/10"
-        >
-          <ArrowLeft size={18} />
-          Volver
-        </button>
-
-        <h1 className="text-xl font-bold sm:text-2xl">Controles / Tags</h1>
-
-        <button
-          onClick={() => setModalEstado({ modo: "crear" })}
-          className="flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-500"
-        >
-          <Plus size={18} />
-          Agregar
-        </button>
-      </div>
-
-      <div className="mb-6 w-full max-w-2xl">
-        <div className="relative">
-          <Search size={18} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-gray-500" />
-          <input
-            type="text"
-            value={busqueda}
-            onChange={(e) => setBusqueda(e.target.value)}
-            placeholder="Buscar por apartamento, nombre o número de serie…"
-            className="w-full rounded-2xl border border-white/10 bg-white/5 py-3.5 pl-12 pr-4 text-sm text-white outline-none transition placeholder:text-gray-500 focus:outline-2 focus:outline-blue-500"
-          />
-        </div>
-      </div>
-
-      <div className="flex w-full max-w-2xl flex-col gap-2">
-        {cargando ? (
-          <p className="text-center text-gray-400">Cargando registros…</p>
-        ) : errorCarga ? (
-          <p className="text-center text-red-400">{errorCarga}</p>
-        ) : listaOrdenada.length === 0 ? (
-          <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-white/10 py-16 text-center text-gray-500">
-            <TagIcon size={28} />
-            <p className="text-sm">
-              {registros.length === 0
-                ? "Todavía no hay controles ni tags registrados."
-                : "No se encontró nada con esa búsqueda."}
-            </p>
+    <main className="flex min-h-screen flex-col items-center bg-bg px-6 pb-24 pt-12 text-fg">
+      <div className="w-full max-w-3xl">
+        {/* Encabezado */}
+        <header className="aparecer flex items-end justify-between gap-4">
+          <div>
+            <button
+              onClick={onVolver}
+              className="mb-3 flex items-center gap-1.5 text-[13px] text-muted transition hover:text-fg"
+            >
+              <ArrowLeft size={14} strokeWidth={1.75} />
+              Inicio
+            </button>
+            <h1 className="font-display text-5xl leading-none tracking-tight">Controles y tags</h1>
+            <p className="mt-2 text-sm text-muted">Controles de portón y tags vendidos a cada depto.</p>
           </div>
-        ) : (
-          listaOrdenada.map((registro) => (
-            <RegistroCard
-              key={registro.id}
-              registro={registro}
-              onClick={() => setSeleccionado(registro)}
-              onEditar={() => setModalEstado({ modo: "editar", registro })}
-              onEliminar={() => handleEliminar(registro)}
+
+          <button
+            onClick={() => setModalEstado({ modo: "crear" })}
+            className="flex items-center gap-2 rounded-full bg-fg py-2.5 pl-4 pr-5 text-sm font-medium text-bg shadow-soft transition-[opacity,transform] hover:-translate-y-px hover:opacity-90"
+          >
+            <Plus size={16} strokeWidth={2} />
+            Agregar
+          </button>
+        </header>
+
+        {/* Buscador + filtro */}
+        <div
+          className="aparecer sticky top-0 z-20 -mx-2 mt-8 flex items-center gap-3 bg-bg px-2 py-3"
+          style={{ "--delay": "60ms" } as React.CSSProperties}
+        >
+          <div className="flex h-11 flex-1 items-center gap-2 rounded-full border border-line bg-surface pl-4 pr-1.5 shadow-soft transition focus-within:border-line-strong">
+            <Search size={16} strokeWidth={1.75} className="shrink-0 text-subtle" />
+            <input
+              type="text"
+              value={busqueda}
+              onChange={(e) => setBusqueda(e.target.value)}
+              placeholder="Buscar por depto, nombre o número de serie…"
+              className="min-w-0 flex-1 bg-transparent text-sm text-fg outline-none placeholder:text-subtle"
             />
-          ))
-        )}
+            {busqueda && (
+              <button
+                onClick={() => setBusqueda("")}
+                aria-label="Limpiar búsqueda"
+                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-subtle transition hover:bg-bg hover:text-fg"
+              >
+                <X size={14} strokeWidth={1.75} />
+              </button>
+            )}
+          </div>
+
+          <div className="flex h-11 shrink-0 items-center rounded-full border border-line bg-surface p-1 shadow-soft">
+            {(
+              [
+                ["todos", "Todos", conteo.todos],
+                ["control", "Controles", conteo.control],
+                ["tag", "Tags", conteo.tag],
+                ["pendiente", "Pendientes", conteo.pendiente],
+              ] as const
+            ).map(([clave, texto, cantidad]) => (
+              <button
+                key={clave}
+                onClick={() => setFiltro(clave)}
+                className={`flex h-9 items-center gap-1.5 rounded-full px-3.5 text-sm transition ${
+                  filtro === clave ? "bg-fg font-medium text-bg" : "text-muted hover:text-fg"
+                }`}
+              >
+                {texto}
+                <span
+                  className={`text-[11px] tabular-nums ${
+                    filtro === clave ? "opacity-60" : clave === "pendiente" && cantidad > 0 ? "text-warn" : "text-subtle"
+                  }`}
+                >
+                  {cantidad}
+                </span>
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Lista */}
+        <div className="mt-3 flex flex-col gap-2">
+          {cargando ? (
+            Array.from({ length: 6 }).map((_, i) => <div key={i} className="h-[74px] animate-pulse rounded-2xl bg-line" />)
+          ) : errorCarga ? (
+            <p className="py-16 text-center text-sm text-danger">{errorCarga}</p>
+          ) : listaOrdenada.length === 0 ? (
+            <div className="aparecer flex flex-col items-center py-20 text-center">
+              <div className="flex h-14 w-14 items-center justify-center rounded-full border border-line bg-surface text-subtle shadow-soft">
+                <TagIcon size={22} strokeWidth={1.5} />
+              </div>
+              <p className="mt-4 text-sm text-muted">
+                {registros.length === 0
+                  ? "Todavía no hay controles ni tags registrados."
+                  : "No se encontró nada con esa búsqueda."}
+              </p>
+            </div>
+          ) : (
+            listaOrdenada.map((registro, i) => (
+              <RegistroCard
+                key={registro.id}
+                registro={registro}
+                orden={i}
+                onClick={() => setSeleccionado(registro)}
+                onEditar={() => setModalEstado({ modo: "editar", registro })}
+                onEliminar={() => handleEliminar(registro)}
+              />
+            ))
+          )}
+        </div>
       </div>
 
       {modalEstado?.modo === "crear" && (

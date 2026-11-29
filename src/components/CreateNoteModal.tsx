@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { X, Send, Loader2 } from "lucide-react";
+import { X, ArrowUp, Loader2 } from "lucide-react";
 
 interface CreateNoteModalProps {
   isOpen: boolean;
@@ -79,63 +79,71 @@ export default function CreateNoteModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 backdrop-blur-md"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-overlay p-4"
       onClick={handleClose}
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-lg rounded-3xl border border-white/10 bg-[#171b22]/95 shadow-2xl backdrop-blur-2xl"
+        className="burbuja-entrar w-full max-w-[564px] rounded-3xl border border-line bg-surface text-fg shadow-lift"
+        style={{ transformOrigin: "center" }}
       >
-        {/* Header */}
-        <div className="flex items-center justify-between border-b border-white/10 px-6 py-4">
+        {/* Encabezado */}
+        <div className="flex items-start justify-between px-6 pb-2 pt-6">
           <div>
-            <h2 className="text-lg font-bold text-white">Nueva nota</h2>
-            <p className="text-xs text-gray-500">Se publica en el muro para todos</p>
+            <h2 className="font-display text-[34px] leading-none tracking-tight">Nueva nota</h2>
+            <p className="mt-2 text-[13px] text-muted">Se publica en el muro para todos.</p>
           </div>
 
           <button
             onClick={handleClose}
             disabled={publicando}
-            className="rounded-full p-2 transition hover:bg-white/10 disabled:pointer-events-none disabled:opacity-30"
+            aria-label="Cerrar"
+            className="rounded-full p-1.5 text-subtle transition hover:bg-bg hover:text-fg disabled:pointer-events-none disabled:opacity-30"
           >
-            <X className="text-white" size={20} />
+            <X size={18} strokeWidth={1.75} />
           </button>
         </div>
 
-        {/* Cuerpo: barra de composición estilo chat */}
-        <div className="px-6 py-6">
+        {/* Compositor estilo chat */}
+        <div className="px-6 pb-6 pt-4">
           <div
-            className={`flex items-end gap-2 rounded-3xl border bg-white/5 px-4 py-2.5 transition ${
-              error ? "border-red-500/50" : "border-white/10 focus-within:border-blue-500/60"
+            className={`flex items-end gap-2 rounded-[22px] border bg-bg py-2 pl-4 pr-2 transition ${
+              error ? "border-danger" : "border-line focus-within:border-line-strong"
             }`}
           >
             <textarea
               ref={textareaRef}
               rows={1}
+              autoFocus
               value={contenido}
               onChange={handleInput}
               onKeyDown={handleKeyDown}
-              placeholder="Escribí una nota, ej: Apartamento 500 rompió un vaso..."
+              placeholder="Escribí una nota, ej: Apartamento 500 rompió un vaso…"
               disabled={publicando}
-              className="max-h-[200px] flex-1 resize-none bg-transparent py-1.5 text-[15px] text-white outline-none placeholder:text-gray-500 disabled:opacity-50"
+              className="max-h-[200px] flex-1 resize-none bg-transparent py-1.5 text-[15px] leading-relaxed text-fg outline-none placeholder:text-subtle disabled:opacity-50"
             />
 
             <button
               onClick={handleGuardar}
               disabled={!puedeEnviar}
-              className="mb-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-blue-600 text-white transition enabled:hover:bg-blue-500 disabled:cursor-not-allowed disabled:bg-white/10 disabled:text-gray-500"
+              aria-label="Publicar nota"
+              className="mb-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-fg text-bg transition-[opacity,transform] enabled:hover:scale-105 disabled:cursor-not-allowed disabled:opacity-25"
             >
               {publicando ? (
-                <Loader2 size={18} className="animate-spin" />
+                <Loader2 size={16} className="animate-spin" />
               ) : (
-                <Send size={16} className="translate-x-[-1px]" />
+                <ArrowUp size={16} strokeWidth={2} />
               )}
             </button>
           </div>
 
-          <div className="mt-2 flex items-center justify-between px-1">
-            <p className="text-xs text-red-500">{error}</p>
-            <p className="text-[11px] text-gray-600">Enter para publicar · Shift+Enter para salto de línea</p>
+          <div className="mt-2.5 flex items-center justify-between px-1">
+            <p className="text-xs text-danger">{error}</p>
+            <p className="text-[11px] text-subtle">
+              <kbd className="rounded border border-line px-1 font-sans">Enter</kbd> publica ·{" "}
+              <kbd className="rounded border border-line px-1 font-sans">Shift</kbd>+
+              <kbd className="rounded border border-line px-1 font-sans">Enter</kbd> salto de línea
+            </p>
           </div>
         </div>
       </div>

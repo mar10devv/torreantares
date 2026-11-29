@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { MessageSquarePlus, Send, Trash2 } from "lucide-react";
+import { MessageCircle, ArrowUp, Trash2 } from "lucide-react";
+import { colorParaNombre, tinte } from "../lib/modulos";
 
 interface Comentario {
   contenido: string;
@@ -18,56 +19,39 @@ interface NoteCardProps {
   nota: Nota;
   onAddComment: (contenido: string) => void;
   formatearFecha: (iso: string) => string;
+  /** La escribió el usuario logueado: va a la izquierda. Las del resto, a la derecha. */
+  esMia: boolean;
+  /** Es la primera de una tanda seguida del mismo autor: muestra avatar y nombre. */
+  esPrimeraDelGrupo: boolean;
+  /** Orden en la lista, para escalonar la animación de entrada. */
+  orden: number;
   esNueva?: boolean;
   puedeBorrar?: boolean;
   onDelete?: () => void;
 }
 
-// Genera un color de acento estable a partir del nombre, así cada persona
-// siempre tiene el mismo color de avatar en toda la app.
-const COLORES_AVATAR = [
-  "bg-blue-500",
-  "bg-emerald-500",
-  "bg-amber-500",
-  "bg-fuchsia-500",
-  "bg-cyan-500",
-  "bg-rose-500",
-];
-
-function colorParaNombre(nombre: string) {
-  const hash = nombre
-    .split("")
-    .reduce((acc, char) => acc + char.charCodeAt(0), 0);
-  return COLORES_AVATAR[hash % COLORES_AVATAR.length];
-}
-
-function Avatar({ nombre, tamano = "sm" }: { nombre: string; tamano?: "sm" | "xs" }) {
-  const inicial = nombre.trim().charAt(0).toUpperCase();
-  const dimensiones = tamano === "sm" ? "h-9 w-9 text-sm" : "h-6 w-6 text-[11px]";
-
+function Avatar({ nombre, tamano = 36 }: { nombre: string; tamano?: number }) {
   return (
     <div
-      className={`flex ${dimensiones} shrink-0 items-center justify-center rounded-full font-semibold text-white ${colorParaNombre(nombre)}`}
+      className="flex shrink-0 items-center justify-center rounded-full font-display leading-none text-white"
+      style={{
+        width: tamano,
+        height: tamano,
+        fontSize: tamano * 0.5,
+        backgroundColor: colorParaNombre(nombre),
+      }}
     >
-      {inicial}
+      {nombre.trim().charAt(0).toUpperCase()}
     </div>
   );
 }
 
-// Detecta si la nota fue generada automáticamente (cancelación o ingreso
-// nuevo) y separa el prefijo fijo del resto, para poder destacar solo el
-// prefijo con un fondo de color: rojo para cancelaciones, verde para
-// ingresos nuevos. Se prueba cada patrón en orden y se usa el primero que
-// matchee.
-const PREFIJOS_DESTACADOS: { regex: RegExp; color: "red" | "emerald" }[] = [
-  { regex: /^(Cancela (?:parrillero unidad|ingreso depto)[^:]*:)\s*([\s\S]*)$/, color: "red" },
-  { regex: /^(Nuevo ingreso depto[^:]*:)\s*([\s\S]*)$/, color: "emerald" },
+// Notas generadas automáticamente (cancelación o ingreso nuevo): se
+// separa el prefijo fijo del resto para destacarlo con un fondo de color.
+const PREFIJOS_DESTACADOS: { regex: RegExp; color: string }[] = [
+  { regex: /^(Cancela (?:parrillero unidad|ingreso depto)[^:]*:)\s*([\s\S]*)$/, color: "#dc4a4a" },
+  { regex: /^(Nuevo ingreso depto[^:]*:)\s*([\s\S]*)$/, color: "#23a07a" },
 ];
-
-const COLOR_CLASSES: Record<"red" | "emerald", string> = {
-  red: "bg-red-500/25 text-red-200",
-  emerald: "bg-emerald-500/25 text-emerald-200",
-};
 
 function ContenidoTexto({ contenido }: { contenido: string }) {
   for (const { regex, color } of PREFIJOS_DESTACADOS) {
@@ -76,8 +60,11 @@ function ContenidoTexto({ contenido }: { contenido: string }) {
 
     const [, prefijo, resto] = match;
     return (
-      <p className="text-[15px] font-medium leading-snug">
-        <span className={`mr-1.5 inline-block rounded-md px-2 py-0.5 font-semibold ${COLOR_CLASSES[color]}`}>
+      <p className="whitespace-pre-wrap pr-4 text-[15px] leading-[1.6] text-fg">
+        <span
+          className="mr-1.5 inline-block rounded-md px-1.5 py-px text-[13.5px] font-medium"
+          style={{ backgroundColor: tinte(color, 0.14), color }}
+        >
           {prefijo}
         </span>
         {resto}
@@ -85,29 +72,31 @@ function ContenidoTexto({ contenido }: { contenido: string }) {
     );
   }
 
-  return <p className="text-[15px] leading-snug">{contenido}</p>;
+  return <p className="whitespace-pre-wrap pr-4 text-[15px] leading-[1.6] text-fg">{contenido}</p>;
 }
 
-// Modal de confirmación propio (reemplaza al confirm() nativo del navegador,
-// que rompe con el estilo oscuro del resto de la app).
+// Modal de confirmación propio (reemplaza al confirm() nativo del navegador).
 function ConfirmarEliminarModal({ onConfirmar, onCancelar }: { onConfirmar: () => void; onCancelar: () => void }) {
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 px-4">
-      <div className="w-full max-w-sm rounded-2xl border border-white/10 bg-[#1a2129] p-5 shadow-xl">
-        <h2 className="text-base font-semibold text-white">Eliminar nota</h2>
-        <p className="mt-2 text-sm text-gray-400">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-overlay px-4" onClick={onCancelar}>
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="aparecer w-full max-w-sm rounded-2xl border border-line bg-surface p-6 text-fg shadow-lift"
+      >
+        <h2 className="text-base font-medium tracking-tight">Eliminar nota</h2>
+        <p className="mt-2 text-sm text-muted">
           ¿Seguro que querés eliminar esta nota? Esta acción no se puede deshacer.
         </p>
-        <div className="mt-5 flex justify-end gap-2">
+        <div className="mt-6 flex justify-end gap-2">
           <button
             onClick={onCancelar}
-            className="rounded-xl border border-white/10 px-4 py-2 text-sm font-medium text-gray-200 transition hover:bg-white/10"
+            className="rounded-xl border border-line px-4 py-2 text-sm text-fg transition hover:bg-bg"
           >
             Cancelar
           </button>
           <button
             onClick={onConfirmar}
-            className="rounded-xl bg-red-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-red-500"
+            className="rounded-xl bg-[#dc4a4a] px-4 py-2 text-sm font-medium text-white transition-opacity hover:opacity-90"
           >
             Eliminar
           </button>
@@ -117,10 +106,26 @@ function ConfirmarEliminarModal({ onConfirmar, onCancelar }: { onConfirmar: () =
   );
 }
 
-export default function NoteCard({ nota, onAddComment, formatearFecha, esNueva, puedeBorrar, onDelete }: NoteCardProps) {
+function hora(iso: string) {
+  return new Date(iso).toLocaleTimeString("es-UY", { hour: "2-digit", minute: "2-digit", hour12: false });
+}
+
+export default function NoteCard({
+  nota,
+  onAddComment,
+  formatearFecha,
+  esMia,
+  esPrimeraDelGrupo,
+  orden,
+  esNueva,
+  puedeBorrar,
+  onDelete,
+}: NoteCardProps) {
   const [comentario, setComentario] = useState("");
   const [mostrarInput, setMostrarInput] = useState(false);
   const [mostrarConfirmar, setMostrarConfirmar] = useState(false);
+
+  const colorAutor = colorParaNombre(nota.autor);
 
   const handleEnviar = () => {
     if (!comentario.trim()) return;
@@ -130,9 +135,8 @@ export default function NoteCard({ nota, onAddComment, formatearFecha, esNueva, 
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === "Enter") {
-      handleEnviar();
-    }
+    if (e.key === "Enter") handleEnviar();
+    if (e.key === "Escape") setMostrarInput(false);
   };
 
   const handleConfirmarEliminar = () => {
@@ -140,91 +144,120 @@ export default function NoteCard({ nota, onAddComment, formatearFecha, esNueva, 
     onDelete?.();
   };
 
+  // La "punta" de la burbuja queda del lado del avatar, y solo en la
+  // primera nota de una tanda seguida del mismo autor (como en WhatsApp).
+  const esquina = esPrimeraDelGrupo ? (esMia ? "rounded-tl-[6px]" : "rounded-tr-[6px]") : "";
+
   return (
-    <div className="flex items-start gap-2.5">
-      <Avatar nombre={nota.autor} tamano="sm" />
+    <div
+      className={`group/nota flex items-start gap-3 ${esMia ? "" : "flex-row-reverse"} ${
+        esPrimeraDelGrupo ? "mt-4" : "mt-1.5"
+      }`}
+    >
+      {/* Avatar (o un hueco del mismo ancho, para que la tanda quede alineada) */}
+      {esPrimeraDelGrupo ? <Avatar nombre={nota.autor} /> : <div className="w-9 shrink-0" />}
 
-      {/* Una sola burbuja: nota + comentarios + input, todo adentro */}
       <div
-        className={`relative max-w-[80%] flex-1 rounded-2xl rounded-tl-sm bg-[#202c33] px-3.5 py-2 text-gray-100 shadow-md ${
-          esNueva ? "ring-2 ring-blue-400/60" : ""
+        className={`burbuja-entrar relative max-w-[72%] rounded-[18px] ${esquina} bg-burbuja px-4 pb-2 pt-2.5 ${
+          esMia ? "" : "origen-derecha"
         }`}
+        style={{
+          animationDelay: `${Math.min(orden * 45, 450)}ms`,
+          // Mis notas llevan un tinte suave de mi color, como las burbujas
+          // propias de un chat; las del resto quedan neutras.
+          backgroundImage: esMia
+            ? `linear-gradient(${tinte(colorAutor, 0.1)}, ${tinte(colorAutor, 0.1)})`
+            : undefined,
+          boxShadow: esNueva ? `0 0 0 1.5px ${tinte("#4f6bed", 0.6)}` : undefined,
+        }}
       >
-        <div className="flex items-start gap-2">
-          <div className="min-w-0 flex-1">
-            <p className={`mb-0.5 text-xs font-semibold ${colorParaNombre(nota.autor).replace("bg-", "text-")}`}>
-              {nota.autor}
-            </p>
-            <ContenidoTexto contenido={nota.contenido} />
-          </div>
-          {esNueva && (
-            <span className="mt-0.5 shrink-0 whitespace-nowrap rounded-full bg-blue-500/20 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-blue-300">
-              Nuevo
-            </span>
-          )}
-          {puedeBorrar && (
-            <button
-              onClick={() => setMostrarConfirmar(true)}
-              title="Eliminar nota"
-              className="mt-0.5 shrink-0 text-gray-500 transition hover:text-red-400"
-            >
-              <Trash2 size={15} />
-            </button>
-          )}
-        </div>
-        <p className="mt-1 text-right text-[11px] text-gray-400">{formatearFecha(nota.fecha)}</p>
+        {/* Borrar (solo admins): flota en la esquina, aparece al pasar el
+            mouse y no ocupa lugar, así no deja un hueco arriba del texto. */}
+        {puedeBorrar && (
+          <button
+            onClick={() => setMostrarConfirmar(true)}
+            title="Eliminar nota"
+            aria-label="Eliminar nota"
+            className="absolute right-2 top-2 rounded-full p-1 text-subtle opacity-0 transition hover:bg-bg hover:text-[#dc4a4a] group-hover/nota:opacity-100"
+          >
+            <Trash2 size={14} strokeWidth={1.75} />
+          </button>
+        )}
 
-        {/* Comentarios, como filas dentro de la misma burbuja */}
+        {/* Encabezado: nombre + "Nuevo" (solo si hay algo que mostrar) */}
+        {(esPrimeraDelGrupo || esNueva) && (
+          <div className="mb-1 flex items-center gap-2 pr-6">
+            {esPrimeraDelGrupo && (
+              <span className="text-[13.5px] font-medium" style={{ color: colorAutor }}>
+                {esMia ? "Yo" : nota.autor}
+              </span>
+            )}
+            {esNueva && (
+              <span className="rounded-full bg-[#4f6bed] px-1.5 py-px text-[10px] font-semibold uppercase tracking-wide text-white">
+                Nuevo
+              </span>
+            )}
+          </div>
+        )}
+
+        <ContenidoTexto contenido={nota.contenido} />
+
+        {/* Pie: responder + hora */}
+        <div className="mt-1.5 flex items-center justify-between gap-4">
+          <button
+            onClick={() => setMostrarInput((v) => !v)}
+            className="flex items-center gap-1.5 text-[12.5px] text-muted transition hover:text-fg"
+          >
+            <MessageCircle size={13} strokeWidth={1.75} />
+            Comentar
+          </button>
+          <span className="text-[11.5px] tabular-nums text-subtle" title={formatearFecha(nota.fecha)}>
+            {hora(nota.fecha)}
+          </span>
+        </div>
+
+        {/* Comentarios: hilo dentro de la burbuja */}
         {nota.comentarios.length > 0 && (
-          <div className="mt-2 flex flex-col gap-2 border-t border-white/10 pt-2">
-            <p className="text-[11px] font-semibold uppercase tracking-wide text-gray-500">
-              {nota.comentarios.length === 1 ? "1 comentario añadido" : `${nota.comentarios.length} comentarios añadidos`}
-            </p>
+          <div className="mt-2 flex flex-col gap-2.5 border-t border-line pt-3">
             {nota.comentarios.map((c, index) => (
-              <div key={index} className="flex items-start gap-2">
-                <Avatar nombre={c.autor} tamano="xs" />
+              <div key={index} className="flex items-start gap-2.5">
+                <Avatar nombre={c.autor} tamano={22} />
                 <div className="min-w-0 flex-1">
-                  <p className={`text-xs font-semibold ${colorParaNombre(c.autor).replace("bg-", "text-")}`}>
-                    {c.autor}
-                  </p>
-                  <p className="text-sm leading-snug text-gray-100">{c.contenido}</p>
-                  <p className="mt-0.5 text-right text-[10px] text-gray-500">{formatearFecha(c.fecha)}</p>
+                  <div className="flex items-baseline gap-2">
+                    <span className="text-[12.5px] font-medium" style={{ color: colorParaNombre(c.autor) }}>
+                      {c.autor}
+                    </span>
+                    <span className="text-[11.5px] text-muted">{formatearFecha(c.fecha)}</span>
+                  </div>
+                  <p className="text-[14px] leading-[1.55] text-fg">{c.contenido}</p>
                 </div>
               </div>
             ))}
           </div>
         )}
 
-        {/* Añadir comentario / input, siempre dentro de la misma burbuja */}
-        <div className="mt-2 border-t border-white/10 pt-2">
-          {mostrarInput ? (
-            <div className="flex gap-2">
-              <input
-                autoFocus
-                type="text"
-                value={comentario}
-                onChange={(e) => setComentario(e.target.value)}
-                onKeyDown={handleKeyDown}
-                placeholder="Escribir un comentario..."
-                className="flex-1 rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-sm text-white outline-none transition placeholder:text-gray-500 focus:outline-2 focus:outline-blue-500"
-              />
-              <button
-                onClick={handleEnviar}
-                className="flex shrink-0 items-center justify-center rounded-full bg-blue-600 p-2 text-white transition hover:bg-blue-500"
-              >
-                <Send size={14} />
-              </button>
-            </div>
-          ) : (
+        {/* Caja para comentar */}
+        {mostrarInput && (
+          <div className="aparecer mt-3 flex items-center gap-2 rounded-full border border-line bg-bg py-1 pl-4 pr-1 transition focus-within:border-line-strong">
+            <input
+              autoFocus
+              type="text"
+              value={comentario}
+              onChange={(e) => setComentario(e.target.value)}
+              onKeyDown={handleKeyDown}
+              placeholder="Escribí un comentario…"
+              className="min-w-0 flex-1 bg-transparent text-[14px] text-fg outline-none placeholder:text-subtle"
+            />
             <button
-              onClick={() => setMostrarInput(true)}
-              className="flex items-center gap-1.5 text-xs text-gray-400 transition hover:text-white"
+              onClick={handleEnviar}
+              disabled={!comentario.trim()}
+              aria-label="Enviar comentario"
+              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-fg text-bg transition-opacity enabled:hover:opacity-90 disabled:opacity-30"
             >
-              <MessageSquarePlus size={14} />
-              Añadir un comentario sobre esta nota
+              <ArrowUp size={14} strokeWidth={2} />
             </button>
-          )}
-        </div>
+          </div>
+        )}
       </div>
 
       {mostrarConfirmar && (

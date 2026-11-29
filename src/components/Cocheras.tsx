@@ -343,91 +343,113 @@ export default function Cocheras({ usuario, onVolver, onListo }: CocherasProps) 
     buscoAlgo && !cochera && /^\d+$/.test(query) && vehiculosFiltrados.length === 0;
 
   return (
-    <main className="flex min-h-screen flex-col items-center bg-[#0d1117] px-4 py-12 text-white sm:px-6 sm:py-16">
-      <div className="mb-8 flex w-full max-w-xl items-center justify-between">
-        <button
-          onClick={onVolver}
-          className="flex items-center gap-2 rounded-xl border border-white/10 px-4 py-2.5 text-sm text-white transition hover:bg-white/10"
+    <main className="flex min-h-screen flex-col items-center bg-bg px-6 pb-24 pt-12 text-fg">
+      <div className="w-full max-w-3xl">
+        {/* Encabezado */}
+        <header className="aparecer flex items-end justify-between gap-4">
+          <div>
+            <button
+              onClick={onVolver}
+              className="mb-3 flex items-center gap-1.5 text-[13px] text-muted transition hover:text-fg"
+            >
+              <ArrowLeft size={14} strokeWidth={1.75} />
+              Inicio
+            </button>
+            <h1 className="font-display text-5xl leading-none tracking-tight">Cocheras</h1>
+            <p className="mt-2 text-sm text-muted">Buscá la cochera de un depto o un vehículo por matrícula o nombre.</p>
+          </div>
+
+          <button
+            onClick={() => setModalNuevoAbierto(true)}
+            className="flex items-center gap-2 rounded-full bg-fg py-2.5 pl-4 pr-5 text-sm font-medium text-bg shadow-soft transition-[opacity,transform] hover:-translate-y-px hover:opacity-90"
+          >
+            <Plus size={16} strokeWidth={2} />
+            Vehículo
+          </button>
+        </header>
+
+        {errorVehiculos && <p className="mt-6 text-sm text-danger">{errorVehiculos}</p>}
+
+        {/* Buscador grande */}
+        <div
+          className="aparecer mt-8 flex h-14 items-center gap-3 rounded-full border border-line bg-surface pl-5 pr-2 shadow-soft transition focus-within:border-line-strong"
+          style={{ "--delay": "60ms" } as React.CSSProperties}
         >
-          <ArrowLeft size={18} />
-          Volver
-        </button>
-
-        <h1 className="text-2xl font-bold sm:text-3xl">Cocheras</h1>
-
-        <button
-          onClick={() => setModalNuevoAbierto(true)}
-          className="flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-500"
-        >
-          <Plus size={18} />
-          Vehículo
-        </button>
-      </div>
-
-      {errorVehiculos && (
-        <p className="mb-4 w-full max-w-xl text-sm text-red-400">{errorVehiculos}</p>
-      )}
-
-      <div className="w-full max-w-xl">
-        <p className="mb-2 ml-1 text-sm font-medium text-gray-300">
-          Buscar cochera por depto, o vehículo por matrícula/nombre
-        </p>
-        <div className="relative">
-          <Search size={18} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-gray-500" />
+          <Search size={18} strokeWidth={1.75} className="shrink-0 text-subtle" />
           <input
             autoFocus
             type="text"
             value={busqueda}
             onChange={(e) => setBusqueda(e.target.value)}
             placeholder="Ej: 601, ABC1234 o un nombre"
-            className="w-full rounded-2xl border border-white/10 bg-white/5 pb-4 pt-5 pl-12 pr-4 text-base text-white outline-none transition placeholder:text-gray-500 focus:outline-2 focus:outline-blue-500"
+            className="min-w-0 flex-1 bg-transparent text-base text-fg outline-none placeholder:text-subtle"
           />
+          {busqueda && (
+            <button
+              onClick={() => setBusqueda("")}
+              aria-label="Limpiar búsqueda"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-subtle transition hover:bg-bg hover:text-fg"
+            >
+              <X size={16} strokeWidth={1.75} />
+            </button>
+          )}
         </div>
 
-        {buscoAlgo && (
-          <div className="mt-6 flex flex-col gap-4">
-            {cochera && (
-              <div className="flex items-start gap-4 rounded-2xl border border-emerald-500/25 bg-emerald-500/[0.06] p-5">
-                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-400">
-                  <CarFront size={22} />
-                </div>
-                <div>
-                  <p className="text-base text-white">
-                    El depto <span className="font-bold">{cochera.apartamento}</span> tiene la cochera{" "}
-                    <span className="font-bold">{cochera.numeroCochera}</span>
-                  </p>
-                  <p className="mt-1 text-sm text-emerald-400">{UBICACION_LABEL[cochera.ubicacion]}</p>
-                </div>
+        {/* Resultado de cochera para un depto */}
+        {buscoAlgo && cochera && (
+          <div className="burbuja-entrar mt-5 flex items-center justify-between gap-6 rounded-3xl border border-ok-line bg-surface p-6 shadow-soft" style={{ transformOrigin: "top center" }}>
+            <div className="flex items-center gap-4">
+              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-ok-soft text-ok">
+                <CarFront size={22} strokeWidth={1.75} />
               </div>
-            )}
+              <div>
+                <p className="text-sm text-muted">Depto {cochera.apartamento}</p>
+                <p className="mt-0.5 text-[15px]">
+                  Cochera asignada · <span className="text-ok">{UBICACION_LABEL[cochera.ubicacion]}</span>
+                </p>
+              </div>
+            </div>
+            <div className="text-right">
+              <p className="text-[11px] uppercase tracking-[0.12em] text-subtle">Cochera</p>
+              <p className="font-display text-6xl leading-none tracking-tight tabular-nums">{cochera.numeroCochera}</p>
+            </div>
+          </div>
+        )}
 
-            {query.length > 0 && /^\d+$/.test(query) && !cochera && (
-              <div className="flex items-start gap-4 rounded-2xl border border-amber-500/25 bg-amber-500/[0.06] p-5">
-                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-amber-500/15 text-amber-400">
-                  <TriangleAlert size={22} />
-                </div>
-                <div>
-                  <p className="text-base font-semibold text-white">Sin cochera asignada</p>
-                  <p className="mt-1 text-sm text-gray-300">{MENSAJE_SIN_COCHERA}</p>
-                </div>
-              </div>
-            )}
+        {buscoAlgo && query.length > 0 && /^\d+$/.test(query) && !cochera && (
+          <div className="burbuja-entrar mt-5 flex items-start gap-4 rounded-3xl border border-warn-line bg-surface p-6 shadow-soft" style={{ transformOrigin: "top center" }}>
+            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-warn-soft text-warn">
+              <TriangleAlert size={22} strokeWidth={1.75} />
+            </div>
+            <div>
+              <p className="text-[15px] font-medium">Sin cochera asignada</p>
+              <p className="mt-1 text-sm leading-relaxed text-muted">{MENSAJE_SIN_COCHERA}</p>
+            </div>
           </div>
         )}
 
         {/* Lista de vehículos: siempre visible, tipo agenda. Si hay
             búsqueda, se filtra sola (matrícula, nombre o depto, parcial). */}
-        <div className="mt-8">
-          <p className="mb-3 ml-1 text-xs font-semibold uppercase tracking-wide text-gray-500">
-            Vehículos registrados{buscoAlgo ? ` (${vehiculosFiltrados.length})` : ""}
-          </p>
+        <div className="mt-10">
+          <div className="mb-3 flex items-baseline justify-between">
+            <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-subtle">Vehículos registrados</p>
+            <p className="text-xs tabular-nums text-subtle">
+              {buscoAlgo ? `${vehiculosFiltrados.length} de ${vehiculos.length}` : vehiculos.length}
+            </p>
+          </div>
 
           {cargandoVehiculos ? (
-            <p className="text-center text-sm text-gray-400">Cargando vehículos…</p>
+            <div className="flex flex-col gap-2">
+              {Array.from({ length: 5 }).map((_, i) => (
+                <div key={i} className="h-[76px] animate-pulse rounded-2xl bg-line" />
+              ))}
+            </div>
           ) : vehiculosFiltrados.length === 0 ? (
-            <div className="flex flex-col items-center gap-2 rounded-2xl border border-dashed border-white/10 py-10 text-center text-gray-500">
-              <CarFront size={24} />
-              <p className="text-sm">
+            <div className="aparecer flex flex-col items-center py-16 text-center">
+              <div className="flex h-14 w-14 items-center justify-center rounded-full border border-line bg-surface text-subtle shadow-soft">
+                <CarFront size={22} strokeWidth={1.5} />
+              </div>
+              <p className="mt-4 text-sm text-muted">
                 {vehiculos.length === 0
                   ? "Todavía no hay vehículos registrados."
                   : "No se encontró ningún vehículo con esa búsqueda."}
@@ -435,33 +457,40 @@ export default function Cocheras({ usuario, onVolver, onListo }: CocherasProps) 
             </div>
           ) : (
             <div className="flex flex-col gap-2">
-              {vehiculosFiltrados.map((v) => (
-                <div key={v.id} className="relative">
+              {vehiculosFiltrados.map((v, i) => (
+                <div
+                  key={v.id}
+                  className="aparecer group/veh relative"
+                  style={{ "--delay": `${Math.min(i * 25, 400)}ms` } as React.CSSProperties}
+                >
                   <button
                     onClick={() => setSeleccionado(v)}
-                    className="flex w-full items-start gap-4 rounded-2xl border border-blue-500/20 bg-blue-500/[0.05] p-4 pr-12 text-left transition hover:bg-blue-500/[0.1] active:scale-[0.99]"
+                    className="flex w-full items-center gap-4 rounded-2xl border border-line bg-surface p-3.5 pr-14 text-left shadow-soft transition-[transform,border-color] duration-150 hover:-translate-y-px hover:border-line-strong"
                   >
-                    <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-blue-500/15 text-blue-400">
-                      {v.tipo === "moto" ? <Bike size={20} /> : <CarFront size={20} />}
+                    <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-bg text-muted">
+                      {v.tipo === "moto" ? <Bike size={20} strokeWidth={1.75} /> : <CarFront size={20} strokeWidth={1.75} />}
                     </div>
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-base font-semibold text-white">
-                        {v.nombre ?? ""} {v.apellido ?? ""}
-                      </p>
-                      <p className="mt-0.5 text-sm text-blue-300">
-                        <span className="font-bold">{v.matriculaOriginal ?? v.matricula}</span>
-                        {v.marca && ` · ${v.marca}`}
-                        {v.apartamento && ` · Depto ${v.apartamento}`}
-                      </p>
-                      <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-gray-400">
+                      <div className="flex items-center gap-2">
+                        {/* Matrícula con estilo de chapa */}
+                        <span className="rounded-md border border-line-strong bg-bg px-2 py-0.5 font-mono text-[13px] font-semibold tracking-wider">
+                          {v.matriculaOriginal ?? v.matricula}
+                        </span>
+                        <p className="truncate text-[15px] font-medium tracking-tight">
+                          {v.nombre ?? ""} {v.apellido ?? ""}
+                        </p>
+                      </div>
+                      <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-0.5 text-[13px] text-muted">
+                        {v.marca && <span>{v.marca}</span>}
+                        {v.apartamento && <span>Depto {v.apartamento}</span>}
                         {v.telefono && (
-                          <span className="flex items-center gap-1">
-                            <Phone size={12} /> {v.telefono}
+                          <span className="flex items-center gap-1.5">
+                            <Phone size={13} strokeWidth={1.75} className="text-subtle" /> {v.telefono}
                           </span>
                         )}
                         {v.correo && (
-                          <span className="flex items-center gap-1 truncate">
-                            <Mail size={12} /> {v.correo}
+                          <span className="flex min-w-0 items-center gap-1.5 truncate">
+                            <Mail size={13} strokeWidth={1.75} className="text-subtle" /> {v.correo}
                           </span>
                         )}
                       </div>
@@ -473,10 +502,11 @@ export default function Cocheras({ usuario, onVolver, onListo }: CocherasProps) 
                       e.stopPropagation();
                       setVehiculoEditando(v);
                     }}
-                    className="absolute right-3 top-3 rounded-full p-1.5 text-gray-400 transition hover:bg-white/10 hover:text-white"
+                    className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full p-2 text-subtle opacity-0 transition hover:bg-bg hover:text-fg group-hover/veh:opacity-100 focus:opacity-100"
                     title="Editar vehículo"
+                    aria-label="Editar vehículo"
                   >
-                    <Pencil size={16} />
+                    <Pencil size={15} strokeWidth={1.75} />
                   </button>
                 </div>
               ))}
@@ -509,8 +539,8 @@ export default function Cocheras({ usuario, onVolver, onListo }: CocherasProps) 
 /* ---------------------------------------------------------- */
 
 const inputClass =
-  "w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm text-white outline-none transition placeholder:text-gray-500 focus:outline-2 focus:outline-blue-500";
-const labelClass = "mb-1 block text-xs font-medium text-gray-400";
+  "w-full rounded-lg border border-line bg-bg px-3 py-2 text-sm text-fg outline-none transition placeholder:text-subtle focus:border-line-strong";
+const labelClass = "mb-1 block text-xs font-medium text-muted";
 
 function normalizarTextoSimple(texto: string) {
   return texto
@@ -549,10 +579,10 @@ export function MarcaInput({
         onFocus={() => setAbierto(true)}
         onBlur={() => setTimeout(() => setAbierto(false), 120)}
         placeholder="Ej: Volkswagen"
-        className="w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm text-white outline-none transition placeholder:text-gray-500 focus:outline-2 focus:outline-blue-500"
+        className="w-full rounded-lg border border-line bg-bg px-3 py-2 text-sm text-fg outline-none transition placeholder:text-subtle focus:border-line-strong"
       />
       {abierto && sugerencias.length > 0 && (
-        <ul className="absolute z-10 mt-1 max-h-40 w-full overflow-y-auto rounded-lg border border-white/10 bg-[#1c2028] shadow-xl">
+        <ul className="absolute z-10 mt-1 max-h-40 w-full overflow-y-auto rounded-lg border border-line bg-[#1c2028] shadow-soft">
           {sugerencias.map((m) => (
             <li key={m}>
               <button
@@ -562,7 +592,7 @@ export function MarcaInput({
                   onChange(m);
                   setAbierto(false);
                 }}
-                className="block w-full px-3 py-2 text-left text-sm text-white transition hover:bg-white/10"
+                className="block w-full px-3 py-2 text-left text-sm text-fg transition hover:bg-bg"
               >
                 {m}
               </button>
@@ -631,27 +661,27 @@ function VehiculoModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-md"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-overlay p-4 "
       onClick={onClose}
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-md rounded-3xl border border-white/10 bg-[#171b22]/95 p-6 shadow-2xl backdrop-blur-2xl sm:p-8"
+        className="aparecer w-full max-w-md rounded-3xl border border-line bg-surface p-6 text-fg shadow-lift sm:p-8"
       >
         <div className="mb-6 flex items-start justify-between">
-          <h2 className="text-xl font-bold text-white">{esEdicion ? "Editar vehículo" : "Registrar vehículo"}</h2>
-          <button onClick={onClose} className="rounded-full p-2 transition hover:bg-white/10">
-            <X className="text-white" size={20} />
+          <h2 className="font-display text-[32px] leading-none tracking-tight text-fg">{esEdicion ? "Editar vehículo" : "Registrar vehículo"}</h2>
+          <button onClick={onClose} className="rounded-full p-2 transition hover:bg-bg">
+            <X className="text-fg" size={20} />
           </button>
         </div>
 
         <div className="flex flex-col gap-3">
-          <div className="flex rounded-xl border border-white/10 bg-white/5 p-1">
+          <div className="flex rounded-xl border border-line bg-bg p-1">
             <button
               type="button"
               onClick={() => setTipo("auto")}
               className={`flex flex-1 items-center justify-center gap-1.5 rounded-lg px-4 py-2 text-sm font-medium transition ${
-                tipo === "auto" ? "bg-blue-600 text-white" : "text-gray-400 hover:text-white"
+                tipo === "auto" ? "bg-fg text-bg" : "text-muted hover:text-fg"
               }`}
             >
               <CarFront size={16} />
@@ -661,7 +691,7 @@ function VehiculoModal({
               type="button"
               onClick={() => setTipo("moto")}
               className={`flex flex-1 items-center justify-center gap-1.5 rounded-lg px-4 py-2 text-sm font-medium transition ${
-                tipo === "moto" ? "bg-blue-600 text-white" : "text-gray-400 hover:text-white"
+                tipo === "moto" ? "bg-fg text-bg" : "text-muted hover:text-fg"
               }`}
             >
               <Bike size={16} />
@@ -683,7 +713,7 @@ function VehiculoModal({
             </div>
             <div>
               <label className={labelClass}>
-                Marca <span className="text-gray-500">· opcional</span>
+                Marca <span className="text-subtle">· opcional</span>
               </label>
               <MarcaInput value={marca} onChange={setMarca} marcas={marcasDisponibles} />
             </div>
@@ -745,13 +775,13 @@ function VehiculoModal({
           <div className="mt-2 flex gap-2">
             <button
               onClick={onClose}
-              className="flex-1 rounded-lg border border-white/10 px-3 py-2.5 text-sm text-white transition hover:bg-white/10"
+              className="flex-1 rounded-lg border border-line px-3 py-2.5 text-sm text-fg transition hover:bg-bg"
             >
               Cancelar
             </button>
             <button
               onClick={handleConfirmar}
-              className="flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-blue-600 px-3 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-500"
+              className="flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-fg px-3 py-2.5 text-sm font-semibold text-bg transition hover:opacity-90"
             >
               <Check size={16} />
               {esEdicion ? "Guardar cambios" : "Registrar"}
@@ -796,36 +826,36 @@ function VehiculoDetalleModal({ vehiculo, onClose }: { vehiculo: Vehiculo; onClo
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-md"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-overlay p-4 "
       onClick={onClose}
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="relative w-full max-w-sm rounded-3xl border border-white/10 bg-[#171b22]/95 p-8 text-center shadow-2xl backdrop-blur-2xl"
+        className="aparecer relative w-full max-w-sm rounded-3xl border border-line bg-surface p-8 text-center text-fg shadow-lift"
       >
         <button
           onClick={onClose}
-          className="absolute right-4 top-4 rounded-full p-2 transition hover:bg-white/10"
+          className="absolute right-4 top-4 rounded-full p-2 transition hover:bg-bg"
         >
-          <X className="text-white" size={20} />
+          <X className="text-fg" size={20} />
         </button>
 
-        <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-blue-600/20 text-blue-300">
+        <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-bg text-[#4f6bed]">
           {vehiculo.tipo === "moto" ? <Bike size={34} /> : <CarFront size={34} />}
         </div>
 
-        <h2 className="mt-4 text-2xl font-bold leading-tight text-white">{nombreCompleto}</h2>
+        <h2 className="mt-4 font-display text-[32px] leading-none tracking-tight text-fg">{nombreCompleto}</h2>
         {vehiculo.apartamento && (
-          <p className="mt-0.5 text-base text-gray-300">{vehiculo.apartamento}</p>
+          <p className="mt-0.5 text-base text-fg">{vehiculo.apartamento}</p>
         )}
-        <p className="mt-1 text-sm text-gray-500">{tipoLabel}</p>
+        <p className="mt-1 text-sm text-subtle">{tipoLabel}</p>
         {vehiculo.marca && (
-          <p className="mt-0.5 text-sm text-gray-500">
-            Marca: <span className="text-gray-300">{vehiculo.marca}</span>
+          <p className="mt-0.5 text-sm text-subtle">
+            Marca: <span className="text-fg">{vehiculo.marca}</span>
           </p>
         )}
-        <p className="mt-0.5 text-sm text-gray-500">
-          Matrícula: <span className="text-gray-300">{vehiculo.matriculaOriginal ?? vehiculo.matricula}</span>
+        <p className="mt-0.5 text-sm text-subtle">
+          Matrícula: <span className="text-fg">{vehiculo.matriculaOriginal ?? vehiculo.matricula}</span>
         </p>
 
         <div className="mt-7 flex flex-col gap-3">
@@ -833,7 +863,7 @@ function VehiculoDetalleModal({ vehiculo, onClose }: { vehiculo: Vehiculo; onClo
             <a
               href={`tel:${vehiculo.telefono.replace(/\s+/g, "")}`}
               onClick={() => copiarAlPortapapeles(vehiculo.telefono, "Teléfono")}
-              className="flex items-center justify-center gap-3 rounded-2xl bg-blue-600 px-4 py-4 text-xl font-bold tracking-wide text-white transition hover:bg-blue-500 active:scale-[0.98]"
+              className="flex items-center justify-center gap-3 rounded-2xl bg-fg px-4 py-4 text-xl font-bold tracking-wide text-bg transition hover:opacity-90 active:scale-[0.98]"
             >
               <Phone size={22} />
               {vehiculo.telefono}
@@ -844,7 +874,7 @@ function VehiculoDetalleModal({ vehiculo, onClose }: { vehiculo: Vehiculo; onClo
             <a
               href={`mailto:${vehiculo.correo}`}
               onClick={() => copiarAlPortapapeles(vehiculo.correo, "Correo")}
-              className="flex items-center justify-center gap-2 rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-base text-gray-200 transition hover:bg-white/10"
+              className="flex items-center justify-center gap-2 rounded-2xl border border-line bg-bg px-4 py-3 text-base text-fg transition hover:bg-bg"
             >
               <Mail size={18} />
               <span className="truncate">{vehiculo.correo}</span>
@@ -852,7 +882,7 @@ function VehiculoDetalleModal({ vehiculo, onClose }: { vehiculo: Vehiculo; onClo
           )}
 
           {!vehiculo.telefono && !vehiculo.correo && (
-            <p className="text-sm text-gray-500">No hay teléfono ni correo cargados para este vehículo.</p>
+            <p className="text-sm text-subtle">No hay teléfono ni correo cargados para este vehículo.</p>
           )}
         </div>
 
@@ -861,7 +891,7 @@ function VehiculoDetalleModal({ vehiculo, onClose }: { vehiculo: Vehiculo; onClo
             aviso ? "translate-y-full opacity-100" : "translate-y-[calc(100%+8px)] opacity-0"
           }`}
         >
-          <div className="flex items-center gap-2 rounded-full border border-emerald-400/30 bg-emerald-500 px-4 py-2.5 text-sm font-semibold text-white shadow-xl shadow-emerald-900/30">
+          <div className="flex items-center gap-2 rounded-full border border-ok-line bg-ok-solid px-4 py-2.5 text-sm font-semibold text-white shadow-soft">
             <Check size={16} />
             {aviso}
           </div>

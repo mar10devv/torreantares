@@ -137,46 +137,46 @@ export default function CobrarParrilleros({ isOpen, onClose, usuario }: CobrarPa
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-md"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-overlay p-4 "
       onClick={onClose}
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-md rounded-3xl border border-white/10 bg-[#171b22]/95 p-6 shadow-2xl backdrop-blur-2xl sm:p-8"
+        className="w-full max-w-md rounded-3xl border border-line bg-surface p-6 shadow-lift sm:p-8"
       >
         <div className="mb-6 flex items-start justify-between">
-          <h2 className="text-xl font-bold text-white">Cobrar Parrilleros</h2>
-          <button onClick={onClose} className="rounded-full p-2 transition hover:bg-white/10">
-            <X className="text-white" size={20} />
+          <h2 className="font-display text-[32px] leading-none tracking-tight text-fg">Cobrar Parrilleros</h2>
+          <button onClick={onClose} className="rounded-full p-2 transition hover:bg-bg">
+            <X className="text-fg" size={20} />
           </button>
         </div>
 
         {!confirmando ? (
           <div className="flex flex-col gap-4">
-            <div className="rounded-xl border border-white/10 bg-white/[0.03] p-4">
-              <p className="flex items-center gap-1.5 text-xs text-gray-400">
+            <div className="rounded-xl border border-line bg-bg p-4">
+              <p className="flex items-center gap-1.5 text-xs text-muted">
                 <History size={13} />
                 Último retiro
               </p>
               {ultimoRetiro ? (
-                <p className="mt-1.5 text-sm text-gray-200">
+                <p className="mt-1.5 text-sm text-fg">
                   {formatearImporte(ultimoRetiro.monto)}{" "}
-                  <span className="text-gray-500">
+                  <span className="text-subtle">
                     · {formatearFechaHora(ultimoRetiro.fecha)} · {ultimoRetiro.autor}
                   </span>
                 </p>
               ) : (
-                <p className="mt-1.5 text-sm text-gray-500">Todavía no se registró ningún retiro.</p>
+                <p className="mt-1.5 text-sm text-subtle">Todavía no se registró ningún retiro.</p>
               )}
             </div>
 
-            <div className="flex flex-col items-center gap-2 rounded-2xl border border-emerald-500/25 bg-emerald-500/[0.06] py-6">
-              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-500/15 text-emerald-400">
+            <div className="flex flex-col items-center gap-2 rounded-2xl border border-ok-line bg-surface shadow-soft py-6">
+              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-ok-soft text-ok">
                 <Wallet size={22} />
               </div>
-              <p className="text-xs text-gray-400">Dinero para retirar ahora</p>
-              <p className="text-3xl font-bold text-white">{formatearImporte(totalDisponible)}</p>
-              <p className="text-xs text-gray-500">
+              <p className="text-xs text-muted">Dinero para retirar ahora</p>
+              <p className="text-3xl font-bold text-fg">{formatearImporte(totalDisponible)}</p>
+              <p className="text-xs text-subtle">
                 {disponibles.length} {disponibles.length === 1 ? "parrillero pagado" : "parrilleros pagados"} sin retirar
               </p>
             </div>
@@ -184,7 +184,7 @@ export default function CobrarParrilleros({ isOpen, onClose, usuario }: CobrarPa
             <button
               onClick={handleRetirar}
               disabled={totalDisponible <= 0}
-              className="flex items-center justify-center gap-1.5 rounded-lg bg-blue-600 px-3 py-3 text-sm font-semibold text-white transition hover:bg-blue-500 disabled:cursor-not-allowed disabled:opacity-40"
+              className="flex items-center justify-center gap-1.5 rounded-lg bg-fg px-3 py-3 text-sm font-semibold text-bg transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
             >
               <Check size={16} />
               Retirar dinero
@@ -192,21 +192,21 @@ export default function CobrarParrilleros({ isOpen, onClose, usuario }: CobrarPa
           </div>
         ) : (
           <div className="flex flex-col gap-4">
-            <p className="text-sm text-gray-300">
+            <p className="text-sm text-fg">
               ¿Confirmás el retiro de{" "}
-              <span className="font-semibold text-white">{formatearImporte(totalDisponible)}</span>? El
+              <span className="font-semibold text-fg">{formatearImporte(totalDisponible)}</span>? El
               contador vuelve a $0 y queda registrado con tu nombre y la fecha de hoy.
             </p>
             <div className="flex gap-2">
               <button
                 onClick={() => setConfirmando(false)}
-                className="flex-1 rounded-lg border border-white/10 px-3 py-2.5 text-sm text-white transition hover:bg-white/10"
+                className="flex-1 rounded-lg border border-line px-3 py-2.5 text-sm text-fg transition hover:bg-bg"
               >
                 Cancelar
               </button>
               <button
                 onClick={confirmarRetiro}
-                className="flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-blue-600 px-3 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-500"
+                className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-fg px-3 py-2.5 text-sm font-medium text-bg transition hover:opacity-90"
               >
                 <Check size={16} />
                 Confirmar retiro

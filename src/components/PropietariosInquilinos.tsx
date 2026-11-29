@@ -6,7 +6,7 @@ import {
   Phone,
   Mail,
   Home,
-  MoreVertical,
+  MoreHorizontal,
   Pencil,
   Trash2,
   Repeat,
@@ -17,6 +17,7 @@ import {
   CarFront,
   Bike,
 } from "lucide-react";
+import { tinte } from "../lib/modulos";
 import ContactoDetalleModal, { type ContactoDetalle } from "./ContactoDetalleModal";
 import { MarcaInput, MARCAS_AUTO, MARCAS_MOTO, normalizarMatricula } from "./Cocheras";
 import {
@@ -87,8 +88,8 @@ function formatearFecha(fecha: string) {
 }
 
 const inputClass =
-  "w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm text-white outline-none transition placeholder:text-gray-500 focus:outline-2 focus:outline-blue-500";
-const labelClass = "mb-1 block text-xs font-medium text-gray-400";
+  "w-full rounded-lg border border-line bg-bg px-3 py-2 text-sm text-fg outline-none transition placeholder:text-subtle focus:border-line-strong";
+const labelClass = "mb-1 block text-xs font-medium text-muted";
 
 // Usado por Ingresos.tsx: dado un depto y un tipo ("propietario" o
 // "inquilino"), busca si hay un residente ACTIVO cargado en Firestore para
@@ -111,12 +112,14 @@ export async function buscarResidenteActivo(
 
 function ResidenteCard({
   residente,
+  orden,
   onClick,
   onEditar,
   onEliminar,
   onReemplazar,
 }: {
   residente: Residente;
+  orden: number;
   onClick: () => void;
   onEditar: () => void;
   onEliminar: () => void;
@@ -136,50 +139,53 @@ function ResidenteCard({
   }, []);
 
   const esPropietario = residente.tipo === "propietario";
+  // Propietario = verde, inquilino = azul (hex planos: Chrome 109 no tiene color-mix)
+  const color = esPropietario ? "#23a07a" : "#4f6bed";
 
   return (
-    <div className="relative">
+    <div
+      className="aparecer group/res relative"
+      style={{ "--delay": `${Math.min(orden * 25, 400)}ms` } as React.CSSProperties}
+    >
       <button
         onClick={onClick}
-        className="flex w-full items-start gap-4 rounded-2xl border border-white/10 bg-white/[0.03] p-4 pr-12 text-left transition hover:bg-white/[0.06] active:scale-[0.99]"
+        className="flex w-full items-center gap-4 rounded-2xl border border-line bg-surface p-3.5 pr-14 text-left shadow-soft transition-[transform,border-color] duration-150 hover:-translate-y-px hover:border-line-strong"
       >
         <div
-          className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-sm font-bold ${
-            esPropietario ? "bg-[rgba(16,185,129,0.2)] text-emerald-300" : "bg-[rgba(59,130,246,0.2)] text-blue-300"
-          }`}
+          className="flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-xl"
+          style={{ backgroundColor: tinte(color, 0.12), color }}
         >
-          {residente.apartamento}
+          <span className="font-display text-[22px] leading-none tabular-nums">{residente.apartamento}</span>
         </div>
 
         <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <p className="truncate text-base font-semibold text-white">
+          <div className="flex items-center gap-2">
+            <p className="truncate text-[15px] font-medium tracking-tight">
               {residente.nombre} {residente.apellido}
             </p>
             <span
-              className={`whitespace-nowrap rounded-full px-2.5 py-0.5 text-[11px] font-medium ${
-                esPropietario ? "bg-[rgba(16,185,129,0.15)] text-emerald-400" : "bg-[rgba(59,130,246,0.15)] text-blue-400"
-              }`}
+              className="shrink-0 whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-medium"
+              style={{ backgroundColor: tinte(color, 0.12), color }}
             >
               {TIPO_LABEL[residente.tipo]}
             </span>
           </div>
 
-          <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-gray-400">
+          <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-0.5 text-[13px] text-muted">
             {residente.telefono && (
-              <span className="flex items-center gap-1">
-                <Phone size={12} /> {residente.telefono}
+              <span className="flex items-center gap-1.5">
+                <Phone size={13} strokeWidth={1.75} className="text-subtle" /> {residente.telefono}
               </span>
             )}
             {residente.email && (
-              <span className="flex items-center gap-1 truncate">
-                <Mail size={12} /> {residente.email}
+              <span className="flex min-w-0 items-center gap-1.5 truncate">
+                <Mail size={13} strokeWidth={1.75} className="text-subtle" /> {residente.email}
               </span>
             )}
+            {residente.fechaInicio && (
+              <span className="text-subtle">Desde {formatearFecha(residente.fechaInicio)}</span>
+            )}
           </div>
-          {residente.fechaInicio && (
-            <p className="mt-1 text-[11px] text-gray-500">Desde {formatearFecha(residente.fechaInicio)}</p>
-          )}
         </div>
       </button>
 
@@ -188,25 +194,28 @@ function ResidenteCard({
           e.stopPropagation();
           setMenuAbierto((prev) => !prev);
         }}
-        className="absolute right-2 top-2 rounded-full p-1.5 text-gray-400 transition hover:bg-white/10 hover:text-white"
+        aria-label="Opciones"
+        className={`absolute right-3 top-1/2 -translate-y-1/2 rounded-full p-2 text-subtle transition hover:bg-bg hover:text-fg ${
+          menuAbierto ? "opacity-100" : "opacity-0 group-hover/res:opacity-100 focus:opacity-100"
+        }`}
       >
-        <MoreVertical size={18} />
+        <MoreHorizontal size={18} strokeWidth={1.75} />
       </button>
 
       {menuAbierto && (
         <div
           ref={menuRef}
           onClick={(e) => e.stopPropagation()}
-          className="absolute right-2 top-11 z-10 w-52 overflow-hidden rounded-xl border border-white/10 bg-[#171b22] shadow-2xl"
+          className="aparecer absolute right-3 top-[calc(50%+22px)] z-20 w-52 overflow-hidden rounded-xl border border-line bg-surface p-1 shadow-lift"
         >
           <button
             onClick={() => {
               setMenuAbierto(false);
               onEditar();
             }}
-            className="flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm text-white transition hover:bg-white/10"
+            className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm transition hover:bg-bg"
           >
-            <Pencil size={15} />
+            <Pencil size={14} strokeWidth={1.75} className="text-muted" />
             Editar datos
           </button>
           <button
@@ -214,9 +223,9 @@ function ResidenteCard({
               setMenuAbierto(false);
               onReemplazar("propietario");
             }}
-            className="flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm text-emerald-400 transition hover:bg-white/10"
+            className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm transition hover:bg-bg"
           >
-            <Repeat size={15} />
+            <Repeat size={14} strokeWidth={1.75} style={{ color: "#23a07a" }} />
             Nuevo propietario
           </button>
           <button
@@ -224,19 +233,20 @@ function ResidenteCard({
               setMenuAbierto(false);
               onReemplazar("inquilino");
             }}
-            className="flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm text-blue-400 transition hover:bg-white/10"
+            className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm transition hover:bg-bg"
           >
-            <Repeat size={15} />
+            <Repeat size={14} strokeWidth={1.75} style={{ color: "#4f6bed" }} />
             Nuevo inquilino
           </button>
+          <div className="my-1 h-px bg-line" />
           <button
             onClick={() => {
               setMenuAbierto(false);
               onEliminar();
             }}
-            className="flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm text-red-400 transition hover:bg-white/10"
+            className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm text-err transition hover:bg-bg"
           >
-            <Trash2 size={15} />
+            <Trash2 size={14} strokeWidth={1.75} />
             Eliminar registro
           </button>
         </div>
@@ -334,29 +344,29 @@ function ResidenteModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-md"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-overlay p-4 "
       onClick={onClose}
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-3xl border border-white/10 bg-[#171b22]/95 p-6 shadow-2xl backdrop-blur-2xl sm:p-8"
+        className="aparecer max-h-[90vh] w-full max-w-md overflow-y-auto rounded-3xl border border-line bg-surface p-6 text-fg shadow-lift sm:p-8"
       >
         <div className="mb-6 flex items-start justify-between">
-          <h2 className="text-xl font-bold text-white">{titulo}</h2>
-          <button onClick={onClose} className="rounded-full p-2 transition hover:bg-white/10">
-            <X className="text-white" size={20} />
+          <h2 className="font-display text-[32px] leading-none tracking-tight text-fg">{titulo}</h2>
+          <button onClick={onClose} className="rounded-full p-2 transition hover:bg-bg">
+            <X className="text-fg" size={20} />
           </button>
         </div>
 
         <div className="flex flex-col gap-3">
           {/* Tipo */}
-          <div className="flex rounded-xl border border-white/10 bg-white/5 p-1">
+          <div className="flex rounded-xl border border-line bg-bg p-1">
             <button
               type="button"
               onClick={() => setTipo("inquilino")}
               disabled={bloquearApartamento}
               className={`flex flex-1 items-center justify-center gap-1.5 rounded-lg px-4 py-2 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-60 ${
-                tipo === "inquilino" ? "bg-blue-600 text-white" : "text-gray-400 hover:text-white"
+                tipo === "inquilino" ? "bg-fg text-bg" : "text-muted hover:text-fg"
               }`}
             >
               <KeyRound size={15} />
@@ -367,7 +377,7 @@ function ResidenteModal({
               onClick={() => setTipo("propietario")}
               disabled={bloquearApartamento}
               className={`flex flex-1 items-center justify-center gap-1.5 rounded-lg px-4 py-2 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-60 ${
-                tipo === "propietario" ? "bg-emerald-600 text-white" : "text-gray-400 hover:text-white"
+                tipo === "propietario" ? "bg-ok-solid text-white" : "text-muted hover:text-fg"
               }`}
             >
               <Building2 size={15} />
@@ -423,7 +433,7 @@ function ResidenteModal({
             </div>
             <div>
               <label className={labelClass}>
-                Email <span className="text-gray-500">· opcional</span>
+                Email <span className="text-subtle">· opcional</span>
               </label>
               <input
                 type="email"
@@ -438,25 +448,25 @@ function ResidenteModal({
               para cargar todo junto y no hacer perder tiempo agregándolo
               aparte desde Cocheras. */}
           {permitirVehiculo && (
-            <div className="mt-1 rounded-xl border border-white/10 bg-white/[0.03] p-3">
-              <label className="flex cursor-pointer items-center gap-2.5 text-sm font-medium text-white">
+            <div className="mt-1 rounded-xl border border-line bg-bg p-3">
+              <label className="flex cursor-pointer items-center gap-2.5 text-sm font-medium text-fg">
                 <input
                   type="checkbox"
                   checked={tieneVehiculo}
                   onChange={(e) => setTieneVehiculo(e.target.checked)}
-                  className="h-4 w-4 rounded border-white/20 bg-white/5 accent-blue-600"
+                  className="h-4 w-4 rounded border-line-strong bg-bg accent-[#4f6bed]"
                 />
                 ¿Tiene auto o moto? Cargalo de una vez
               </label>
 
               {tieneVehiculo && (
                 <div className="mt-3 flex flex-col gap-3">
-                  <div className="flex rounded-xl border border-white/10 bg-white/5 p-1">
+                  <div className="flex rounded-xl border border-line bg-bg p-1">
                     <button
                       type="button"
                       onClick={() => setTipoVehiculo("auto")}
                       className={`flex flex-1 items-center justify-center gap-1.5 rounded-lg px-4 py-2 text-sm font-medium transition ${
-                        tipoVehiculo === "auto" ? "bg-blue-600 text-white" : "text-gray-400 hover:text-white"
+                        tipoVehiculo === "auto" ? "bg-fg text-bg" : "text-muted hover:text-fg"
                       }`}
                     >
                       <CarFront size={15} />
@@ -466,7 +476,7 @@ function ResidenteModal({
                       type="button"
                       onClick={() => setTipoVehiculo("moto")}
                       className={`flex flex-1 items-center justify-center gap-1.5 rounded-lg px-4 py-2 text-sm font-medium transition ${
-                        tipoVehiculo === "moto" ? "bg-blue-600 text-white" : "text-gray-400 hover:text-white"
+                        tipoVehiculo === "moto" ? "bg-fg text-bg" : "text-muted hover:text-fg"
                       }`}
                     >
                       <Bike size={15} />
@@ -487,13 +497,13 @@ function ResidenteModal({
                     </div>
                     <div>
                       <label className={labelClass}>
-                        Marca <span className="text-gray-500">· opcional</span>
+                        Marca <span className="text-subtle">· opcional</span>
                       </label>
                       <MarcaInput value={marcaVehiculo} onChange={setMarcaVehiculo} marcas={marcasDisponibles} />
                     </div>
                   </div>
 
-                  <p className="text-xs text-gray-500">
+                  <p className="text-xs text-subtle">
                     El nombre, depto y contacto del vehículo se toman de los datos de arriba.
                   </p>
                 </div>
@@ -505,14 +515,14 @@ function ResidenteModal({
             <button
               onClick={onClose}
               disabled={enviando}
-              className="flex-1 rounded-lg border border-white/10 px-3 py-2.5 text-sm text-white transition hover:bg-white/10 disabled:opacity-50"
+              className="flex-1 rounded-lg border border-line px-3 py-2.5 text-sm text-fg transition hover:bg-bg disabled:opacity-50"
             >
               Cancelar
             </button>
             <button
               onClick={handleConfirmar}
               disabled={enviando}
-              className="flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-blue-600 px-3 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-500 disabled:opacity-50"
+              className="flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-fg px-3 py-2.5 text-sm font-semibold text-bg transition hover:opacity-90 disabled:opacity-50"
             >
               <Check size={16} />
               {enviando ? "Guardando…" : "Guardar"}
@@ -715,14 +725,25 @@ export default function PropietariosInquilinos({ usuario, onVolver, onListo }: P
 
   const query = normalizar(busqueda.trim());
 
-  const residentesFiltrados = useMemo(() => {
+  const [filtroTipo, setFiltroTipo] = useState<"todos" | TipoResidente>("todos");
+
+  const conteo = useMemo(() => {
     const activos = residentes.filter((r) => r.activo);
+    return {
+      todos: activos.length,
+      propietario: activos.filter((r) => r.tipo === "propietario").length,
+      inquilino: activos.filter((r) => r.tipo === "inquilino").length,
+    };
+  }, [residentes]);
+
+  const residentesFiltrados = useMemo(() => {
+    const activos = residentes.filter((r) => r.activo && (filtroTipo === "todos" || r.tipo === filtroTipo));
     if (!query) return activos;
     return activos.filter((r) => {
       const nombreCompleto = normalizar(`${r.nombre} ${r.apellido}`);
       return nombreCompleto.includes(query) || r.apartamento.includes(query);
     });
-  }, [residentes, query]);
+  }, [residentes, query, filtroTipo]);
 
   const listaOrdenada = useMemo(
     () => [...residentesFiltrados].sort((a, b) => a.apartamento.localeCompare(b.apartamento, undefined, { numeric: true })),
@@ -730,73 +751,118 @@ export default function PropietariosInquilinos({ usuario, onVolver, onListo }: P
   );
 
   return (
-    <main className="flex min-h-screen flex-col items-center bg-[#0d1117] px-4 py-12 text-white sm:px-6 sm:py-16">
-      <div className="mb-8 flex w-full max-w-2xl items-center justify-between">
-        <button
-          onClick={onVolver}
-          className="flex items-center gap-2 rounded-xl border border-white/10 px-4 py-2.5 text-sm text-white transition hover:bg-white/10"
-        >
-          <ArrowLeft size={18} />
-          Volver
-        </button>
-
-        <h1 className="text-xl font-bold sm:text-2xl">Propietarios / Inquilinos</h1>
-
-        <button
-          onClick={() => setModalEstado({ modo: "crear" })}
-          className="flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-500"
-        >
-          <Plus size={18} />
-          Agregar
-        </button>
-      </div>
-
-      {error && <p className="mb-4 w-full max-w-2xl text-sm text-red-400">{error}</p>}
-
-      <div className="mb-6 w-full max-w-2xl">
-        <div className="relative">
-          <Search size={18} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-gray-500" />
-          <input
-            type="text"
-            value={busqueda}
-            onChange={(e) => setBusqueda(e.target.value)}
-            placeholder="Buscar por apartamento o nombre…"
-            className="w-full rounded-2xl border border-white/10 bg-white/5 py-3.5 pl-12 pr-4 text-sm text-white outline-none transition placeholder:text-gray-500 focus:outline-2 focus:outline-blue-500"
-          />
-        </div>
-      </div>
-
-      <div className="flex w-full max-w-2xl flex-col gap-2">
-        {cargando ? (
-          <p className="text-center text-gray-400">Cargando…</p>
-        ) : listaOrdenada.length === 0 ? (
-          <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-white/10 py-16 text-center text-gray-500">
-            <Home size={28} />
-            <p className="text-sm">
-              {residentes.filter((r) => r.activo).length === 0
-                ? "Todavía no hay propietarios ni inquilinos cargados."
-                : "No se encontró nadie con esa búsqueda."}
-            </p>
+    <main className="flex min-h-screen flex-col items-center bg-bg px-6 pb-24 pt-12 text-fg">
+      <div className="w-full max-w-3xl">
+        {/* Encabezado */}
+        <header className="aparecer flex items-end justify-between gap-4">
+          <div>
+            <button
+              onClick={onVolver}
+              className="mb-3 flex items-center gap-1.5 text-[13px] text-muted transition hover:text-fg"
+            >
+              <ArrowLeft size={14} strokeWidth={1.75} />
+              Inicio
+            </button>
+            <h1 className="font-display text-5xl leading-none tracking-tight">Propietarios e inquilinos</h1>
+            <p className="mt-2 text-sm text-muted">Residentes fijos de cada depto.</p>
           </div>
-        ) : (
-          listaOrdenada.map((residente) => (
-            <ResidenteCard
-              key={residente.id}
-              residente={residente}
-              onClick={() =>
-                setSeleccionado({
-                  nombre: `${residente.nombre} ${residente.apellido}`,
-                  subtitulo: `Depto ${residente.apartamento} · ${TIPO_LABEL[residente.tipo]}`,
-                  telefono: residente.telefono,
-                  email: residente.email,
-                })
-              }
-              onEditar={() => setModalEstado({ modo: "editar", residente })}
-              onEliminar={() => handleEliminar(residente)}
-              onReemplazar={(nuevoTipo) => handleReemplazar(residente, nuevoTipo)}
+
+          <button
+            onClick={() => setModalEstado({ modo: "crear" })}
+            className="flex items-center gap-2 rounded-full bg-fg py-2.5 pl-4 pr-5 text-sm font-medium text-bg shadow-soft transition-[opacity,transform] hover:-translate-y-px hover:opacity-90"
+          >
+            <Plus size={16} strokeWidth={2} />
+            Agregar
+          </button>
+        </header>
+
+        {error && <p className="mt-6 text-sm text-danger">{error}</p>}
+
+        {/* Buscador + filtro por tipo */}
+        <div
+          className="aparecer sticky top-0 z-20 -mx-2 mt-8 flex items-center gap-3 bg-bg px-2 py-3"
+          style={{ "--delay": "60ms" } as React.CSSProperties}
+        >
+          <div className="flex h-11 flex-1 items-center gap-2 rounded-full border border-line bg-surface pl-4 pr-1.5 shadow-soft transition focus-within:border-line-strong">
+            <Search size={16} strokeWidth={1.75} className="shrink-0 text-subtle" />
+            <input
+              type="text"
+              value={busqueda}
+              onChange={(e) => setBusqueda(e.target.value)}
+              placeholder="Buscar por apartamento o nombre…"
+              className="min-w-0 flex-1 bg-transparent text-sm text-fg outline-none placeholder:text-subtle"
             />
-          ))
-        )}
+            {busqueda && (
+              <button
+                onClick={() => setBusqueda("")}
+                aria-label="Limpiar búsqueda"
+                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-subtle transition hover:bg-bg hover:text-fg"
+              >
+                <X size={14} strokeWidth={1.75} />
+              </button>
+            )}
+          </div>
+
+          <div className="flex h-11 shrink-0 items-center rounded-full border border-line bg-surface p-1 shadow-soft">
+            {(
+              [
+                ["todos", "Todos", conteo.todos],
+                ["propietario", "Propietarios", conteo.propietario],
+                ["inquilino", "Inquilinos", conteo.inquilino],
+              ] as const
+            ).map(([clave, texto, cantidad]) => (
+              <button
+                key={clave}
+                onClick={() => setFiltroTipo(clave)}
+                className={`flex h-9 items-center gap-1.5 rounded-full px-3.5 text-sm transition ${
+                  filtroTipo === clave ? "bg-fg font-medium text-bg" : "text-muted hover:text-fg"
+                }`}
+              >
+                {texto}
+                <span className={`text-[11px] tabular-nums ${filtroTipo === clave ? "opacity-60" : "text-subtle"}`}>
+                  {cantidad}
+                </span>
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Lista */}
+        <div className="mt-3 flex flex-col gap-2">
+          {cargando ? (
+            Array.from({ length: 6 }).map((_, i) => <div key={i} className="h-[74px] animate-pulse rounded-2xl bg-line" />)
+          ) : listaOrdenada.length === 0 ? (
+            <div className="aparecer flex flex-col items-center py-20 text-center">
+              <div className="flex h-14 w-14 items-center justify-center rounded-full border border-line bg-surface text-subtle shadow-soft">
+                <Home size={22} strokeWidth={1.5} />
+              </div>
+              <p className="mt-4 text-sm text-muted">
+                {residentes.filter((r) => r.activo).length === 0
+                  ? "Todavía no hay propietarios ni inquilinos cargados."
+                  : "No se encontró nadie con esa búsqueda."}
+              </p>
+            </div>
+          ) : (
+            listaOrdenada.map((residente, i) => (
+              <ResidenteCard
+                key={residente.id}
+                residente={residente}
+                orden={i}
+                onClick={() =>
+                  setSeleccionado({
+                    nombre: `${residente.nombre} ${residente.apellido}`,
+                    subtitulo: `Depto ${residente.apartamento} · ${TIPO_LABEL[residente.tipo]}`,
+                    telefono: residente.telefono,
+                    email: residente.email,
+                  })
+                }
+                onEditar={() => setModalEstado({ modo: "editar", residente })}
+                onEliminar={() => handleEliminar(residente)}
+                onReemplazar={(nuevoTipo) => handleReemplazar(residente, nuevoTipo)}
+              />
+            ))
+          )}
+        </div>
       </div>
 
       {modalEstado?.modo === "crear" && (

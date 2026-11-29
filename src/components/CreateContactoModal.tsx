@@ -20,8 +20,8 @@ interface CreateContactoModalProps {
 }
 
 const inputClass =
-  "w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm text-white outline-none transition placeholder:text-gray-500 focus:outline-2 focus:outline-blue-500";
-const labelClass = "mb-1 block text-xs font-medium text-gray-400";
+  "w-full rounded-lg border border-line bg-bg px-3 py-2 text-sm text-fg outline-none transition placeholder:text-subtle focus:border-line-strong";
+const labelClass = "mb-1 block text-xs font-medium text-muted";
 
 const ESTADO_INICIAL = {
   nombre: "",
@@ -87,17 +87,17 @@ export default function CreateContactoModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-md"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-overlay p-4 "
       onClick={handleClose}
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-md rounded-3xl border border-white/10 bg-[#171b22]/95 p-6 shadow-2xl backdrop-blur-2xl sm:p-8"
+        className="w-full max-w-md rounded-3xl border border-line bg-surface p-6 shadow-lift sm:p-8"
       >
         <div className="mb-6 flex items-start justify-between">
-          <h2 className="text-xl font-bold text-white">{esEdicion ? "Editar contacto" : "Nuevo contacto"}</h2>
-          <button onClick={handleClose} className="rounded-full p-2 transition hover:bg-white/10">
-            <X className="text-white" size={20} />
+          <h2 className="font-display text-[32px] leading-none tracking-tight text-fg">{esEdicion ? "Editar contacto" : "Nuevo contacto"}</h2>
+          <button onClick={handleClose} className="rounded-full p-2 transition hover:bg-bg">
+            <X className="text-fg" size={20} />
           </button>
         </div>
 
@@ -128,7 +128,7 @@ export default function CreateContactoModal({
 
           <div>
             <label className={labelClass}>
-              Apartamento <span className="text-gray-500">· opcional</span>
+              Apartamento <span className="text-subtle">· opcional</span>
             </label>
             <input
               type="text"
@@ -164,13 +164,13 @@ export default function CreateContactoModal({
           <div className="mt-2 flex gap-2">
             <button
               onClick={handleClose}
-              className="flex-1 rounded-lg border border-white/10 px-3 py-2.5 text-sm text-white transition hover:bg-white/10"
+              className="flex-1 rounded-lg border border-line px-3 py-2.5 text-sm text-fg transition hover:bg-bg"
             >
               Cancelar
             </button>
             <button
               onClick={handleSubmit}
-              className="flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-blue-600 px-3 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-500"
+              className="flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-fg px-3 py-2.5 text-sm font-semibold text-bg transition hover:opacity-90"
             >
               <Check size={16} />
               {esEdicion ? "Guardar cambios" : "Guardar contacto"}

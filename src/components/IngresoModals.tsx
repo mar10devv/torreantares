@@ -50,8 +50,19 @@ function formatearFechaCorta(fecha: string) {
 }
 
 const inputClass =
-  "w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm text-white outline-none transition placeholder:text-gray-500 focus:outline-2 focus:outline-blue-500";
-const labelClass = "mb-1 block text-xs font-medium text-gray-400";
+  "w-full rounded-lg border border-line bg-bg px-3 py-2 text-sm text-fg outline-none transition placeholder:text-subtle focus:border-line-strong";
+// Las lecturas de UTE usan un campo de TEXTO (no type="number") a propósito:
+// en Chrome, un <input type="number"> con foco cambia su valor con la rueda
+// del mouse. Al bajar por el modal con el cursor encima del campo, una
+// lectura de 1200 terminaba guardándose como 1197 sin que nadie lo notara.
+// soloNumero deja pasar solo dígitos: las lecturas del contador (y los
+// montos en pesos) son enteros, y así "1.200" escrito con punto de miles
+// se toma como 1200 y no como 1,2.
+export function soloNumero(valor: string) {
+  return valor.replace(/[^0-9]/g, "");
+}
+
+const labelClass = "mb-1 block text-xs font-medium text-muted";
 
 // Aviso reutilizable: muestra qué cochera corresponde a un depto, o el mensaje
 // de "no tiene cochera" si no está en la lista.
@@ -60,7 +71,7 @@ function AvisoCochera({ apartamento }: { apartamento: string }) {
 
   if (cochera) {
     return (
-      <div className="mt-2 flex items-start gap-2 rounded-lg border border-emerald-500/25 bg-emerald-500/[0.06] px-3 py-2.5 text-xs leading-relaxed text-emerald-300">
+      <div className="mt-2 flex items-start gap-2 rounded-lg border border-ok-line bg-ok-soft px-3 py-2.5 text-xs leading-relaxed text-ok">
         <CarFront size={14} className="mt-0.5 shrink-0" />
         <span>
           Debe usar la cochera <span className="font-semibold">{cochera.numeroCochera}</span> ·{" "}
@@ -71,7 +82,7 @@ function AvisoCochera({ apartamento }: { apartamento: string }) {
   }
 
   return (
-    <div className="mt-2 flex items-start gap-2 rounded-lg border border-amber-500/25 bg-amber-500/[0.06] px-3 py-2.5 text-xs leading-relaxed text-amber-300">
+    <div className="mt-2 flex items-start gap-2 rounded-lg border border-warn-line bg-warn-soft px-3 py-2.5 text-xs leading-relaxed text-warn">
       <TriangleAlert size={14} className="mt-0.5 shrink-0" />
       <span className="font-medium">{MENSAJE_SIN_COCHERA}</span>
     </div>
@@ -85,7 +96,7 @@ function AvisoUte({ apartamento }: { apartamento: string }) {
 
   if (!registro) {
     return (
-      <div className="mt-2 flex items-start gap-2 rounded-lg border border-amber-500/25 bg-amber-500/[0.06] px-3 py-2 text-xs text-amber-300">
+      <div className="mt-2 flex items-start gap-2 rounded-lg border border-warn-line bg-warn-soft px-3 py-2 text-xs text-warn">
         <TriangleAlert size={14} className="mt-0.5 shrink-0" />
         <span>No hay datos de UTE cargados para este apartamento. Confirmar con administración.</span>
       </div>
@@ -94,7 +105,7 @@ function AvisoUte({ apartamento }: { apartamento: string }) {
 
   if (!registro.recibo) {
     return (
-      <div className="mt-2 flex items-start gap-2 rounded-lg border border-amber-500/25 bg-amber-500/[0.06] px-3 py-2 text-xs text-amber-300">
+      <div className="mt-2 flex items-start gap-2 rounded-lg border border-warn-line bg-warn-soft px-3 py-2 text-xs text-warn">
         <TriangleAlert size={14} className="mt-0.5 shrink-0" />
         <span>{MENSAJE_SIN_CONTADOR}</span>
       </div>
@@ -107,7 +118,7 @@ function AvisoUte({ apartamento }: { apartamento: string }) {
 
   if (!torre) {
     return (
-      <div className="mt-2 flex items-start gap-2 rounded-lg border border-amber-500/25 bg-amber-500/[0.06] px-3 py-2 text-xs text-amber-300">
+      <div className="mt-2 flex items-start gap-2 rounded-lg border border-warn-line bg-warn-soft px-3 py-2 text-xs text-warn">
         <TriangleAlert size={14} className="mt-0.5 shrink-0" />
         <span>
           Contador {registro.recibo}: {MENSAJE_TORRE_NO_DETERMINADA}
@@ -117,7 +128,7 @@ function AvisoUte({ apartamento }: { apartamento: string }) {
   }
 
   return (
-    <div className="mt-2 flex items-start gap-2 rounded-lg border border-emerald-500/25 bg-emerald-500/[0.06] px-3 py-2 text-xs text-emerald-300">
+    <div className="mt-2 flex items-start gap-2 rounded-lg border border-ok-line bg-ok-soft px-3 py-2 text-xs text-ok">
       <Zap size={14} className="mt-0.5 shrink-0" />
       <span>
         Contador en torre <span className="font-semibold">{torre}</span> · número{" "}
@@ -140,7 +151,7 @@ function AvisoUte({ apartamento }: { apartamento: string }) {
 function EstadoDeptoAviso({ conflicto }: { conflicto: Ingreso | undefined }) {
   if (conflicto) {
     return (
-      <div className="mt-2 flex items-start gap-2 rounded-lg border border-red-500/30 bg-red-500/[0.08] px-3 py-2.5 text-xs leading-relaxed text-red-300">
+      <div className="mt-2 flex items-start gap-2 rounded-lg border border-err-line bg-err-soft px-3 py-2.5 text-xs leading-relaxed text-err">
         <TriangleAlert size={14} className="mt-0.5 shrink-0" />
         <span>
           Este depto está ocupado por <span className="font-semibold">{conflicto.nombre}</span>
@@ -162,7 +173,7 @@ function EstadoDeptoAviso({ conflicto }: { conflicto: Ingreso | undefined }) {
   }
 
   return (
-    <div className="mt-2 flex items-start gap-2 rounded-lg border border-emerald-500/25 bg-emerald-500/[0.06] px-3 py-2.5 text-xs leading-relaxed text-emerald-300">
+    <div className="mt-2 flex items-start gap-2 rounded-lg border border-ok-line bg-ok-soft px-3 py-2.5 text-xs leading-relaxed text-ok">
       <Check size={14} className="mt-0.5 shrink-0" />
       <span>Depto disponible para esta fecha de ingreso.</span>
     </div>
@@ -181,7 +192,7 @@ function AvisoAutocompletadoPropietario({
 }) {
   if (buscando) {
     return (
-      <div className="mt-2 flex items-start gap-2 rounded-lg border border-white/10 bg-white/[0.03] px-3 py-2 text-xs text-gray-400">
+      <div className="mt-2 flex items-start gap-2 rounded-lg border border-line bg-bg px-3 py-2 text-xs text-muted">
         Buscando datos del propietario en Propietarios/Inquilinos…
       </div>
     );
@@ -191,7 +202,7 @@ function AvisoAutocompletadoPropietario({
 
   if (encontrado) {
     return (
-      <div className="mt-2 flex items-start gap-2 rounded-lg border border-emerald-500/25 bg-emerald-500/[0.06] px-3 py-2 text-xs text-emerald-300">
+      <div className="mt-2 flex items-start gap-2 rounded-lg border border-ok-line bg-ok-soft px-3 py-2 text-xs text-ok">
         <Check size={14} className="mt-0.5 shrink-0" />
         <span>Se encontraron datos guardados para este depto — se autocompletaron abajo.</span>
       </div>
@@ -199,7 +210,7 @@ function AvisoAutocompletadoPropietario({
   }
 
   return (
-    <div className="mt-2 flex items-start gap-2 rounded-lg border border-amber-500/25 bg-amber-500/[0.06] px-3 py-2 text-xs text-amber-300">
+    <div className="mt-2 flex items-start gap-2 rounded-lg border border-warn-line bg-warn-soft px-3 py-2 text-xs text-warn">
       <TriangleAlert size={14} className="mt-0.5 shrink-0" />
       <span>No hay un propietario registrado todavía para este depto. Completá los datos abajo.</span>
     </div>
@@ -334,8 +345,8 @@ export function NewIngresoModal({ isOpen, onClose, usuario, ingresos, onCrear }:
   // Estilo de un campo obligatorio: se pone verde apenas se completa, para
   // dar feedback visual de qué falta y qué ya está listo.
   const campoClass = (valor: string) =>
-    `w-full rounded-lg border px-3 py-2 text-sm text-white outline-none transition placeholder:text-gray-500 focus:outline-2 focus:outline-blue-500 ${
-      valor.trim() !== "" ? "border-emerald-500/40 bg-emerald-500/[0.05]" : "border-white/10 bg-white/5"
+    `w-full rounded-lg border px-3 py-2 text-sm text-fg outline-none transition placeholder:text-subtle focus:border-line-strong ${
+      valor.trim() !== "" ? "border-ok-line bg-ok-soft" : "border-line bg-bg"
     }`;
 
   // Todos los campos son obligatorios EXCEPTO auto/matrícula (no todos los
@@ -455,17 +466,17 @@ export function NewIngresoModal({ isOpen, onClose, usuario, ingresos, onCrear }:
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-md"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-overlay p-4 "
       onClick={handleClose}
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-3xl border border-white/10 bg-[#171b22]/95 p-6 shadow-2xl backdrop-blur-2xl sm:p-8"
+        className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-3xl border border-line bg-surface p-6 text-fg shadow-lift aparecer sm:p-8"
       >
         <div className="mb-6 flex items-start justify-between">
-          <h2 className="text-xl font-bold text-white">Nuevo ingreso</h2>
-          <button onClick={handleClose} className="rounded-full p-2 transition hover:bg-white/10">
-            <X className="text-white" size={20} />
+          <h2 className="font-display text-[32px] leading-none tracking-tight text-fg">Nuevo ingreso</h2>
+          <button onClick={handleClose} className="rounded-full p-2 transition hover:bg-bg">
+            <X className="text-fg" size={20} />
           </button>
         </div>
 
@@ -484,9 +495,9 @@ export function NewIngresoModal({ isOpen, onClose, usuario, ingresos, onCrear }:
                 className={
                   form.apartamento.trim() !== ""
                     ? conflicto
-                      ? "w-full rounded-lg border border-red-500/50 bg-red-500/[0.05] px-3 py-2 text-sm text-white outline-none transition placeholder:text-gray-500 focus:outline-2 focus:outline-red-500"
-                      : "w-full rounded-lg border border-emerald-500/40 bg-emerald-500/[0.05] px-3 py-2 text-sm text-white outline-none transition placeholder:text-gray-500 focus:outline-2 focus:outline-blue-500"
-                    : "w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm text-white outline-none transition placeholder:text-gray-500 focus:outline-2 focus:outline-blue-500"
+                      ? "w-full rounded-lg border border-err-line bg-err-soft px-3 py-2 text-sm text-fg outline-none transition placeholder:text-subtle focus:border-err-line"
+                      : "w-full rounded-lg border border-ok-line bg-ok-soft px-3 py-2 text-sm text-fg outline-none transition placeholder:text-subtle focus:border-line-strong"
+                    : "w-full rounded-lg border border-line bg-bg px-3 py-2 text-sm text-fg outline-none transition placeholder:text-subtle focus:border-line-strong"
                 }
               />
             </div>
@@ -497,11 +508,11 @@ export function NewIngresoModal({ isOpen, onClose, usuario, ingresos, onCrear }:
                 onChange={(e) => set("ocupacion", e.target.value)}
                 className={inputClass}
               >
-                <option value="inquilino" className="bg-white text-black">Inquilino</option>
-                <option value="inquilino_anual" className="bg-white text-black">Inquilino anual</option>
-                <option value="invitado" className="bg-white text-black">Invitado</option>
-                <option value="propietario" className="bg-white text-black">Propietario</option>
-                <option value="propietario_nuevo" className="bg-white text-black">Propietario nuevo</option>
+                <option value="inquilino" className="bg-fg text-bg">Inquilino</option>
+                <option value="inquilino_anual" className="bg-fg text-bg">Inquilino anual</option>
+                <option value="invitado" className="bg-fg text-bg">Invitado</option>
+                <option value="propietario" className="bg-fg text-bg">Propietario</option>
+                <option value="propietario_nuevo" className="bg-fg text-bg">Propietario nuevo</option>
               </select>
             </div>
           </div>
@@ -530,7 +541,7 @@ export function NewIngresoModal({ isOpen, onClose, usuario, ingresos, onCrear }:
             {sinFechaSalidaFija ? (
               <div>
                 <label className={labelClass}>Fecha de salida</label>
-                <div className="flex h-[38px] items-center rounded-lg border border-white/10 bg-white/[0.03] px-3 text-xs text-gray-500">
+                <div className="flex h-[38px] items-center rounded-lg border border-line bg-bg px-3 text-xs text-subtle">
                   {esTipoPropietario
                     ? "No aplica — entra y sale cuando quiere"
                     : "No aplica — se finaliza manualmente al terminar el contrato"}
@@ -626,13 +637,13 @@ export function NewIngresoModal({ isOpen, onClose, usuario, ingresos, onCrear }:
           </div>
 
           {/* UTE: ahora es opcional, controlado por checkbox */}
-          <div className="rounded-lg border border-white/10 bg-white/[0.03] px-3 py-3">
-            <label className="flex cursor-pointer select-none items-center gap-2 text-sm text-white">
+          <div className="rounded-lg border border-line bg-bg px-3 py-3">
+            <label className="flex cursor-pointer select-none items-center gap-2 text-sm text-fg">
               <input
                 type="checkbox"
                 checked={tomaConsumoUte}
                 onChange={(e) => setTomaConsumoUte(e.target.checked)}
-                className="h-4 w-4 rounded border-white/20 bg-white/10 accent-blue-600"
+                className="h-4 w-4 rounded border-line-strong bg-line accent-[#4f6bed]"
               />
               Tomar consumo de UTE (se cobrará la luz al finalizar la estadía)
             </label>
@@ -641,14 +652,15 @@ export function NewIngresoModal({ isOpen, onClose, usuario, ingresos, onCrear }:
               <div className="mt-3 flex flex-col gap-1">
                 <div>
                   <label className={labelClass}>
-                    Lectura de UTE (entrada) <span className="text-gray-500">· opcional, se puede cargar después</span>
+                    Lectura de UTE (entrada) <span className="text-subtle">· opcional, se puede cargar después</span>
                   </label>
                   <div className="flex items-center gap-2">
-                    <Zap size={16} className="text-gray-500" />
+                    <Zap size={16} className="text-subtle" />
                     <input
-                      type="number"
+                      type="text"
+                      inputMode="numeric"
                       value={form.lecturaUteEntrada}
-                      onChange={(e) => set("lecturaUteEntrada", e.target.value)}
+                      onChange={(e) => set("lecturaUteEntrada", soloNumero(e.target.value))}
                       placeholder="Ej: 1820"
                       className={inputClass}
                     />
@@ -662,13 +674,13 @@ export function NewIngresoModal({ isOpen, onClose, usuario, ingresos, onCrear }:
 
           {/* Auto: detrás de un toggle, así el aviso de cochera solo aparece
               si el inquilino realmente tiene auto (no todos tienen). */}
-          <div className="rounded-lg border border-white/10 bg-white/[0.03] px-3 py-3">
-            <label className="flex cursor-pointer select-none items-center gap-2 text-sm text-white">
+          <div className="rounded-lg border border-line bg-bg px-3 py-3">
+            <label className="flex cursor-pointer select-none items-center gap-2 text-sm text-fg">
               <input
                 type="checkbox"
                 checked={tieneAuto}
                 onChange={(e) => setTieneAuto(e.target.checked)}
-                className="h-4 w-4 rounded border-white/20 bg-white/10 accent-blue-600"
+                className="h-4 w-4 rounded border-line-strong bg-line accent-[#4f6bed]"
               />
               Tiene auto
             </label>
@@ -696,22 +708,22 @@ export function NewIngresoModal({ isOpen, onClose, usuario, ingresos, onCrear }:
             )}
           </div>
 
-          <p className="text-xs text-gray-500">
-            Firma del funcionario: <span className="text-gray-300">{usuario.nombre}</span> · se registra al confirmar
+          <p className="text-xs text-subtle">
+            Firma del funcionario: <span className="text-fg">{usuario.nombre}</span> · se registra al confirmar
           </p>
 
           <div className="mt-2 flex gap-2">
             <button
               onClick={handleClose}
               disabled={enviando}
-              className="flex-1 rounded-lg border border-white/10 px-3 py-2.5 text-sm text-white transition hover:bg-white/10 disabled:opacity-50"
+              className="flex-1 rounded-lg border border-line px-3 py-2.5 text-sm text-fg transition hover:bg-bg disabled:opacity-50"
             >
               Cancelar
             </button>
             <button
               onClick={handleSubmit}
               disabled={!formCompleto || enviando}
-              className="flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-blue-600 px-3 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-500 disabled:cursor-not-allowed disabled:bg-white/10 disabled:text-gray-500 disabled:hover:bg-white/10"
+              className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-fg px-3 py-2.5 text-sm font-medium text-bg transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-30 disabled:text-subtle "
             >
               <Check size={16} />
               {enviando ? "Guardando…" : "Confirmar ingreso"}
@@ -787,31 +799,31 @@ export function FinalizarIngresoModal({ ingreso, onClose, onFinalizar, onCancela
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-md"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-overlay p-4 "
       onClick={resetYCerrar}
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-md rounded-3xl border border-white/10 bg-[#171b22]/95 p-6 shadow-2xl backdrop-blur-2xl sm:p-8"
+        className="w-full max-w-md rounded-3xl border border-line bg-surface p-6 text-fg shadow-lift aparecer sm:p-8"
       >
         <div className="mb-6 flex items-start justify-between">
           <div>
-            <h2 className="text-xl font-bold text-white">
+            <h2 className="font-display text-[32px] leading-none tracking-tight text-fg">
               {modo === "finalizar" ? "Finalizar estadía" : "Cancelar ingreso"}
             </h2>
-            <p className="mt-1 text-sm text-gray-400">
+            <p className="mt-1 text-sm text-muted">
               {ingreso.nombre} · Depto {ingreso.apartamento}
             </p>
           </div>
-          <button onClick={resetYCerrar} className="rounded-full p-2 transition hover:bg-white/10">
-            <X className="text-white" size={20} />
+          <button onClick={resetYCerrar} className="rounded-full p-2 transition hover:bg-bg">
+            <X className="text-fg" size={20} />
           </button>
         </div>
 
         {modo === "finalizar" ? (
           <div className="flex flex-col gap-4">
             {!ingreso.tomaConsumoUte ? (
-              <div className="rounded-lg border border-white/10 bg-white/[0.03] px-3 py-2 text-sm text-gray-400">
+              <div className="rounded-lg border border-line bg-bg px-3 py-2 text-sm text-muted">
                 Esta estadía no tiene cobro de luz asociado.
               </div>
             ) : (
@@ -819,36 +831,38 @@ export function FinalizarIngresoModal({ ingreso, onClose, onFinalizar, onCancela
                 {necesitaEntrada ? (
                   <div>
                     <label className={labelClass}>
-                      Falta la lectura de entrada <span className="text-red-400">· obligatorio</span>
+                      Falta la lectura de entrada <span className="text-err">· obligatorio</span>
                     </label>
                     <div className="flex items-center gap-2">
-                      <Zap size={16} className="text-gray-500" />
+                      <Zap size={16} className="text-subtle" />
                       <input
-                        type="number"
+                        type="text"
+                        inputMode="numeric"
                         value={lecturaEntradaFaltante}
-                        onChange={(e) => setLecturaEntradaFaltante(e.target.value)}
+                        onChange={(e) => setLecturaEntradaFaltante(soloNumero(e.target.value))}
                         placeholder="Ej: 1820"
                         className={inputClass}
                       />
                     </div>
                   </div>
                 ) : (
-                  <div className="rounded-lg border border-white/10 bg-white/[0.03] px-3 py-2 text-sm text-gray-300">
-                    Lectura de entrada: <span className="font-semibold text-white">{ingreso.lecturaUteEntrada}</span>
+                  <div className="rounded-lg border border-line bg-bg px-3 py-2 text-sm text-fg">
+                    Lectura de entrada: <span className="font-semibold text-fg">{ingreso.lecturaUteEntrada}</span>
                   </div>
                 )}
 
                 <div>
                   <label className={labelClass}>
-                    Lectura de UTE (salida) <span className="text-red-400">· obligatorio</span>
+                    Lectura de UTE (salida) <span className="text-err">· obligatorio</span>
                   </label>
                   <div className="flex items-center gap-2">
-                    <Zap size={16} className="text-gray-500" />
+                    <Zap size={16} className="text-subtle" />
                     <input
                       autoFocus
-                      type="number"
+                      type="text"
+                      inputMode="numeric"
                       value={lecturaSalida}
-                      onChange={(e) => setLecturaSalida(e.target.value)}
+                      onChange={(e) => setLecturaSalida(soloNumero(e.target.value))}
                       placeholder="Ej: 2020"
                       className={inputClass}
                     />
@@ -856,11 +870,11 @@ export function FinalizarIngresoModal({ ingreso, onClose, onFinalizar, onCancela
                 </div>
 
                 {esValida && consumo !== null && importe !== null && (
-                  <div className="flex items-center justify-between rounded-lg border border-emerald-500/20 bg-emerald-500/5 px-3 py-2 text-sm">
-                    <span className="text-gray-400">
-                      Consumo: <span className="text-white">{consumo}</span> × {formatearImporte(PRECIO_UTE)}
+                  <div className="flex items-center justify-between rounded-lg border border-ok-line bg-ok-soft px-3 py-2 text-sm">
+                    <span className="text-muted">
+                      Consumo: <span className="text-fg">{consumo}</span> × {formatearImporte(PRECIO_UTE)}
                     </span>
-                    <span className="font-semibold text-emerald-400">{formatearImporte(importe)}</span>
+                    <span className="font-semibold text-ok">{formatearImporte(importe)}</span>
                   </div>
                 )}
               </>
@@ -869,14 +883,14 @@ export function FinalizarIngresoModal({ ingreso, onClose, onFinalizar, onCancela
             <div className="mt-2 flex gap-2">
               <button
                 onClick={resetYCerrar}
-                className="flex-1 rounded-lg border border-white/10 px-3 py-2.5 text-sm text-white transition hover:bg-white/10"
+                className="flex-1 rounded-lg border border-line px-3 py-2.5 text-sm text-fg transition hover:bg-bg"
               >
                 Cancelar
               </button>
               <button
                 onClick={handleConfirmar}
                 disabled={ingreso.tomaConsumoUte && !esValida}
-                className="flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-blue-600 px-3 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-500 disabled:cursor-not-allowed disabled:opacity-40"
+                className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-fg px-3 py-2.5 text-sm font-medium text-bg transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
               >
                 <Check size={16} />
                 {ingreso.tomaConsumoUte ? "Cobrar y finalizar" : "Finalizar estadía"}
@@ -885,20 +899,20 @@ export function FinalizarIngresoModal({ ingreso, onClose, onFinalizar, onCancela
 
             <button
               onClick={() => setModo("cancelar")}
-              className="text-xs text-gray-500 underline-offset-2 transition hover:text-gray-300 hover:underline"
+              className="text-xs text-subtle underline-offset-2 transition hover:text-fg hover:underline"
             >
               El inquilino no se quedó (vio el depto y se fue)
             </button>
           </div>
         ) : (
           <div className="flex flex-col gap-4">
-            <p className="text-sm text-gray-400">
+            <p className="text-sm text-muted">
               Esto cierra el ingreso sin cobrar UTE y deja registrado el motivo en una nota firmada por vos.
             </p>
 
             <div>
               <label className={labelClass}>
-                Motivo <span className="text-red-400">· obligatorio</span>
+                Motivo <span className="text-err">· obligatorio</span>
               </label>
               <textarea
                 autoFocus
@@ -913,13 +927,13 @@ export function FinalizarIngresoModal({ ingreso, onClose, onFinalizar, onCancela
             <div className="mt-2 flex gap-2">
               <button
                 onClick={() => setModo("finalizar")}
-                className="flex-1 rounded-lg border border-white/10 px-3 py-2.5 text-sm text-white transition hover:bg-white/10"
+                className="flex-1 rounded-lg border border-line px-3 py-2.5 text-sm text-fg transition hover:bg-bg"
               >
                 Volver
               </button>
               <button
                 onClick={handleConfirmarCancelacion}
-                className="flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-red-600 px-3 py-2.5 text-sm font-semibold text-white transition hover:bg-red-500"
+                className="flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-err-solid px-3 py-2.5 text-sm font-semibold text-white transition hover:opacity-90"
               >
                 <Check size={16} />
                 Confirmar cancelación
@@ -948,49 +962,49 @@ export function CocheraAvisoModal({ ingreso, onClose }: CocheraAvisoModalProps) 
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-md"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-overlay p-4 "
       onClick={onClose}
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-md rounded-3xl border border-white/10 bg-[#171b22]/95 p-6 shadow-2xl backdrop-blur-2xl sm:p-8"
+        className="w-full max-w-md rounded-3xl border border-line bg-surface p-6 text-fg shadow-lift aparecer sm:p-8"
       >
         <div className="mb-5 flex items-start justify-between">
           <div>
-            <h2 className="text-xl font-bold text-white">Ingreso registrado</h2>
-            <p className="mt-1 text-sm text-gray-400">
+            <h2 className="font-display text-[32px] leading-none tracking-tight text-fg">Ingreso registrado</h2>
+            <p className="mt-1 text-sm text-muted">
               {ingreso.nombre} · Depto {ingreso.apartamento}
             </p>
           </div>
-          <button onClick={onClose} className="rounded-full p-2 transition hover:bg-white/10">
-            <X className="text-white" size={20} />
+          <button onClick={onClose} className="rounded-full p-2 transition hover:bg-bg">
+            <X className="text-fg" size={20} />
           </button>
         </div>
 
         {cochera ? (
-          <div className="flex items-start gap-3 rounded-2xl border border-emerald-500/25 bg-emerald-500/[0.06] p-4">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-400">
+          <div className="flex items-start gap-3 rounded-2xl border border-ok-line bg-ok-soft p-4">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-ok-soft text-ok">
               <CarFront size={20} />
             </div>
             <div>
-              <p className="text-sm text-white">
+              <p className="text-sm text-fg">
                 Debe usar la cochera <span className="font-bold">{cochera.numeroCochera}</span>
               </p>
-              <p className="mt-1 text-xs text-emerald-400">{UBICACION_LABEL[cochera.ubicacion]}</p>
+              <p className="mt-1 text-xs text-ok">{UBICACION_LABEL[cochera.ubicacion]}</p>
             </div>
           </div>
         ) : (
-          <div className="flex items-start gap-3 rounded-2xl border border-amber-500/25 bg-amber-500/[0.06] p-4">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-500/15 text-amber-400">
+          <div className="flex items-start gap-3 rounded-2xl border border-warn-line bg-warn-soft p-4">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-warn-soft text-warn">
               <TriangleAlert size={20} />
             </div>
-            <p className="text-sm text-gray-200">{MENSAJE_SIN_COCHERA}</p>
+            <p className="text-sm text-fg">{MENSAJE_SIN_COCHERA}</p>
           </div>
         )}
 
         <button
           onClick={onClose}
-          className="mt-5 w-full rounded-lg bg-blue-600 px-3 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-500"
+          className="mt-5 w-full rounded-xl bg-fg px-3 py-2.5 text-sm font-medium text-bg transition hover:opacity-90"
         >
           Entendido
         </button>
@@ -1032,43 +1046,44 @@ export function CompletarLecturaUteModal({ ingreso, onClose, onCompletar }: Comp
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-md"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-overlay p-4 "
       onClick={resetYCerrar}
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-md rounded-3xl border border-white/10 bg-[#171b22]/95 p-6 shadow-2xl backdrop-blur-2xl sm:p-8"
+        className="w-full max-w-md rounded-3xl border border-line bg-surface p-6 text-fg shadow-lift aparecer sm:p-8"
       >
         <div className="mb-5 flex items-start justify-between">
           <div>
-            <h2 className="text-xl font-bold text-white">Falta la lectura de entrada</h2>
-            <p className="mt-1 text-sm text-gray-400">
+            <h2 className="font-display text-[32px] leading-none tracking-tight text-fg">Falta la lectura de entrada</h2>
+            <p className="mt-1 text-sm text-muted">
               {ingreso.nombre} · Depto {ingreso.apartamento}
             </p>
           </div>
-          <button onClick={resetYCerrar} className="rounded-full p-2 transition hover:bg-white/10">
-            <X className="text-white" size={20} />
+          <button onClick={resetYCerrar} className="rounded-full p-2 transition hover:bg-bg">
+            <X className="text-fg" size={20} />
           </button>
         </div>
 
-        <div className="mb-4 flex items-start gap-3 rounded-2xl border border-amber-500/25 bg-amber-500/[0.06] p-4">
-          <TriangleAlert size={20} className="mt-0.5 shrink-0 text-amber-400" />
-          <p className="text-sm text-gray-200">
+        <div className="mb-4 flex items-start gap-3 rounded-2xl border border-warn-line bg-warn-soft p-4">
+          <TriangleAlert size={20} className="mt-0.5 shrink-0 text-warn" />
+          <p className="text-sm text-fg">
             Has marcado que a este ingreso se le debe tomar el consumo de UTE, pero todavía no cargaste el consumo de
             inicio.
           </p>
         </div>
 
         <label className={labelClass}>
-          Lectura de UTE (entrada) <span className="text-red-400">· obligatorio</span>
+          Lectura de UTE (entrada) <span className="text-err">· obligatorio</span>
         </label>
         <div className="flex items-center gap-2">
-          <Zap size={16} className="text-gray-500" />
+          <Zap size={16} className="text-subtle" />
           <input
             autoFocus
-            type="number"
+            type="text"
+            inputMode="numeric"
             value={lectura}
-            onChange={(e) => setLectura(e.target.value)}
+            onChange={(e) => setLectura(soloNumero(e.target.value))}
             placeholder="Ej: 1820"
             className={inputClass}
           />
@@ -1077,13 +1092,13 @@ export function CompletarLecturaUteModal({ ingreso, onClose, onCompletar }: Comp
         <div className="mt-5 flex gap-2">
           <button
             onClick={resetYCerrar}
-            className="flex-1 rounded-lg border border-white/10 px-3 py-2.5 text-sm text-white transition hover:bg-white/10"
+            className="flex-1 rounded-lg border border-line px-3 py-2.5 text-sm text-fg transition hover:bg-bg"
           >
             Cargar más tarde
           </button>
           <button
             onClick={handleConfirmar}
-            className="flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-blue-600 px-3 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-500"
+            className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-fg px-3 py-2.5 text-sm font-medium text-bg transition hover:opacity-90"
           >
             <Check size={16} />
             Guardar lectura

@@ -55,28 +55,38 @@ export default function IngresarPinModal({ usuario, onClose, onCoincide }: Ingre
     onClose();
   };
 
+  const color = ["#4f6bed", "#2f9e7a", "#d9743a", "#b05cc9", "#2a9bb5", "#6a5fd6"][
+    usuario.nombre.split("").reduce((acc, c) => acc + c.charCodeAt(0), 0) % 6
+  ];
+
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-md"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-overlay p-4"
       onClick={handleClose}
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="relative w-full max-w-xs rounded-3xl border border-white/10 bg-[#171b22]/95 p-8 text-center shadow-2xl backdrop-blur-2xl"
+        className="relative w-full max-w-xs rounded-2xl border border-line bg-surface p-8 text-center shadow-soft"
       >
         <button
           onClick={handleClose}
-          className="absolute right-4 top-4 rounded-full p-2 transition hover:bg-white/10"
+          aria-label="Cerrar"
+          className="absolute right-3 top-3 rounded-full p-1.5 text-subtle transition hover:bg-bg hover:text-fg"
         >
-          <X className="text-white" size={20} />
+          <X size={16} strokeWidth={1.75} />
         </button>
 
-        <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-blue-600/20 text-blue-300">
-          <Lock size={26} />
+        <div
+          className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full font-display text-[28px] leading-none text-white"
+          style={{ backgroundColor: color }}
+        >
+          {usuario.nombre.trim().charAt(0).toUpperCase()}
         </div>
 
-        <h2 className="text-lg font-bold text-white">{usuario.nombre}</h2>
-        <p className="mt-1 text-sm text-gray-400">Ingresá tu PIN para continuar</p>
+        <h2 className="text-base font-medium tracking-tight text-fg">{usuario.nombre}</h2>
+        <p className="mt-1 flex items-center justify-center gap-1.5 text-xs text-muted">
+          <Lock size={12} strokeWidth={1.75} /> Ingresá tu PIN
+        </p>
 
         <input
           ref={inputRef}
@@ -86,15 +96,13 @@ export default function IngresarPinModal({ usuario, onClose, onCoincide }: Ingre
           value={pin}
           onChange={(e) => handleChange(e.target.value)}
           maxLength={4}
-          className={`mt-6 w-full rounded-2xl border bg-white/5 px-4 py-4 text-center text-3xl tracking-[0.5em] text-white outline-none transition ${
-            error
-              ? "border-red-500/60 focus:outline-2 focus:outline-red-500"
-              : "border-white/10 focus:outline-2 focus:outline-blue-500"
+          className={`mt-6 w-full rounded-xl border bg-bg px-4 py-3.5 text-center text-2xl tracking-[0.6em] text-fg outline-none transition placeholder:text-subtle ${
+            error ? "border-danger" : "border-line focus:border-line-strong"
           }`}
           placeholder="••••"
         />
 
-        {error && <p className="mt-3 text-sm text-red-400">PIN incorrecto, intentá de nuevo.</p>}
+        {error && <p className="mt-3 text-xs text-danger">PIN incorrecto, intentá de nuevo.</p>}
       </div>
     </div>
   );

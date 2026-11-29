@@ -3,15 +3,24 @@ import "../styles/global.css";
 ---
 
 <!doctype html>
-<html lang="es">
+<html lang="es" class="dark">
 	<head>
 		<meta charset="UTF-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1.0" />
 		<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
 		<title>Torre Antares</title>
+		<!-- Aplica el tema guardado antes de pintar, para que no haya
+		     "flash" de un tema al otro al cargar. Por defecto: oscuro. -->
+		<script is:inline>
+			try {
+				if (localStorage.getItem("torreantares_tema") === "light") {
+					document.documentElement.classList.remove("dark");
+				}
+			} catch {}
+		</script>
 	</head>
 
-	<body>
+	<body class="bg-bg text-fg">
 		<slot />
 	</body>
 </html>

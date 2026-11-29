@@ -3,6 +3,7 @@ import { ArrowLeft, ChevronLeft, ChevronRight, Download } from "lucide-react";
 import DayGrillModal, { PRECIOS } from "./DayGrillModal";
 import type { ReservaParrillero, Turno, Ubicacion } from "./DayGrillModal";
 import PlanillaParrilleroModal from "./PlanillaParrillero";
+import { tinte } from "../lib/modulos";
 
 import {
   crearReservaParrilleroEnDB,
@@ -230,111 +231,111 @@ export default function Parrilleros({ usuario, onVolver, onListo }: ParrillerosP
   const mostrarBotonPlanilla = esAdmin && ((mesVencido && hayReservasEsteMesUbicacion) || mesEnCurso);
 
   return (
-    <main className="flex min-h-screen flex-col items-center bg-[#0d1117] px-4 py-12 text-white sm:px-6 sm:py-16">
+    <main className="flex min-h-screen flex-col items-center bg-bg px-6 pb-24 pt-12 text-fg">
+      <div className="w-full max-w-3xl">
+        {/* Encabezado */}
+        <header className="aparecer flex items-end justify-between gap-4">
+          <div>
+            <button
+              onClick={onVolver}
+              className="mb-3 flex items-center gap-1.5 text-[13px] text-muted transition hover:text-fg"
+            >
+              <ArrowLeft size={14} strokeWidth={1.75} />
+              Inicio
+            </button>
+            <h1 className="font-display text-5xl leading-none tracking-tight">Parrilleros</h1>
+            <p className="mt-2 text-sm text-muted">Tocá un día para ver o reservar los parrilleros.</p>
+          </div>
 
-      <div className="mb-8 flex w-full max-w-3xl items-center justify-between">
-        <button
-          onClick={onVolver}
-          className="flex items-center gap-2 rounded-xl border border-white/10 px-4 py-2.5 text-sm text-white transition hover:bg-white/10"
-        >
-          <ArrowLeft size={18} />
-          Volver
-        </button>
-
-        <h1 className="text-2xl font-bold sm:text-3xl">Parrilleros</h1>
-
-        <div className="w-[92px] sm:w-[104px]" />
-      </div>
-
-      {errorReservas && (
-        <p className="mb-4 text-sm text-red-400">{errorReservas}</p>
-      )}
-
-      {/* Tabs Adentro / Afuera */}
-      <div className="mb-6 flex rounded-xl border border-white/10 bg-white/5 p-1">
-        <button
-          onClick={() => setUbicacion("interior")}
-          className={`rounded-lg px-5 py-2 text-sm font-medium transition ${
-            ubicacion === "interior" ? "bg-blue-600 text-white" : "text-gray-400 hover:text-white"
-          }`}
-        >
-          Adentro
-        </button>
-        <button
-          onClick={() => setUbicacion("exterior")}
-          className={`rounded-lg px-5 py-2 text-sm font-medium transition ${
-            ubicacion === "exterior" ? "bg-blue-600 text-white" : "text-gray-400 hover:text-white"
-          }`}
-        >
-          Afuera
-        </button>
-      </div>
-
-            {/* Navegación de mes + botón de planilla en la misma fila.
-          El botón de planilla aparece en meses vencidos con uso, o en el
-          mes en curso (ahí solo sirve de preview; la descarga queda
-          bloqueada hasta que el mes cierre — ver PlanillaParrilleroModal). */}
-      <div className="mb-6 flex w-full max-w-3xl items-center justify-between">
-        <div className="w-[180px]" />
-
-        <div className="flex items-center gap-4">
-          <button
-            onClick={() => cambiarMes(-1)}
-            className="rounded-lg border border-white/10 p-2 transition hover:bg-white/10"
-          >
-            <ChevronLeft size={18} />
-          </button>
-          <p className="w-40 text-center text-lg font-semibold capitalize">
-            {MESES[mes]} {anio}
-          </p>
-          <button
-            onClick={() => cambiarMes(1)}
-            className="rounded-lg border border-white/10 p-2 transition hover:bg-white/10"
-          >
-            <ChevronRight size={18} />
-          </button>
-        </div>
-
-        <div className="flex w-[180px] justify-end">
           {mostrarBotonPlanilla && (
             <button
               onClick={() => setMostrarPlanilla(true)}
-              className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-4 py-2 text-sm font-medium text-white transition hover:bg-white/10"
+              className="flex items-center gap-2 rounded-full border border-line bg-surface py-2.5 pl-4 pr-5 text-sm font-medium shadow-soft transition hover:border-line-strong"
             >
-              <Download size={16} />
-              Descargar planilla
+              <Download size={15} strokeWidth={1.75} />
+              Planilla del mes
             </button>
           )}
-        </div>
-      </div>
+        </header>
 
-      {cargandoReservas ? (
-        <p className="text-gray-400">Cargando reservas…</p>
-      ) : (
-        <>
-          {/* Calendario */}
-          <div className="w-full max-w-3xl">
-            <div className="mb-3 grid grid-cols-7 gap-1.5 text-center sm:gap-2">
-              {DIAS_SEMANA.map((d) => (
-                <div
-                  key={d}
-                  className="rounded-lg bg-white/5 py-1.5 text-xs font-bold uppercase tracking-wider text-gray-200 sm:text-sm"
-                >
-                  {d}
-                </div>
+        {errorReservas && <p className="mt-6 text-sm text-danger">{errorReservas}</p>}
+
+        {/* Barra: Adentro / Afuera + mes */}
+        <div
+          className="aparecer mt-8 flex items-center justify-between gap-3"
+          style={{ "--delay": "60ms" } as React.CSSProperties}
+        >
+          <div className="flex h-11 items-center rounded-full border border-line bg-surface p-1 shadow-soft">
+            {(["interior", "exterior"] as const).map((u) => (
+              <button
+                key={u}
+                onClick={() => setUbicacion(u)}
+                className={`flex h-9 items-center gap-2 rounded-full px-4 text-sm transition ${
+                  ubicacion === u ? "bg-fg font-medium text-bg" : "text-muted hover:text-fg"
+                }`}
+              >
+                {u === "interior" ? "Adentro" : "Afuera"}
+                <span className={`text-xs tabular-nums ${ubicacion === u ? "opacity-70" : "text-subtle"}`}>
+                  ${PRECIOS[u].toLocaleString("es-UY")}
+                </span>
+              </button>
+            ))}
+          </div>
+
+          <div className="flex h-11 shrink-0 items-center rounded-full border border-line bg-surface p-1 shadow-soft">
+            <button
+              onClick={() => cambiarMes(-1)}
+              aria-label="Mes anterior"
+              className="flex h-9 w-9 items-center justify-center rounded-full text-muted transition hover:bg-bg hover:text-fg"
+            >
+              <ChevronLeft size={16} strokeWidth={1.75} />
+            </button>
+            <span className="w-36 text-center text-sm font-medium tabular-nums">
+              {MESES[mes]} {anio}
+            </span>
+            <button
+              onClick={() => cambiarMes(1)}
+              aria-label="Mes siguiente"
+              className="flex h-9 w-9 items-center justify-center rounded-full text-muted transition hover:bg-bg hover:text-fg"
+            >
+              <ChevronRight size={16} strokeWidth={1.75} />
+            </button>
+          </div>
+        </div>
+
+        {/* Calendario */}
+        <div className="mt-6 rounded-3xl border border-line bg-surface p-4 shadow-soft sm:p-5">
+          <div className="mb-2 grid grid-cols-7 gap-2 text-center">
+            {DIAS_SEMANA.map((d, i) => (
+              <div
+                key={d}
+                className={`py-1.5 text-[11px] font-medium uppercase tracking-[0.12em] ${
+                  i >= 5 ? "text-fg" : "text-subtle"
+                }`}
+              >
+                {d}
+              </div>
+            ))}
+          </div>
+
+          {cargandoReservas ? (
+            <div className="grid grid-cols-7 gap-2">
+              {Array.from({ length: 35 }).map((_, i) => (
+                <div key={i} className="aspect-[1/0.8] animate-pulse rounded-2xl bg-line" />
               ))}
             </div>
-
-            <div className="grid grid-cols-7 gap-1.5 sm:gap-2">
+          ) : (
+            <div className="grid grid-cols-7 gap-2" key={`${anio}-${mes}-${ubicacion}`}>
               {celdas.map((dia, index) => {
                 if (dia === null) return <div key={`vacio-${index}`} />;
 
                 const fechaKey = fechaAKey(anio, mes, dia);
                 const activas = reservasActivasEnFecha(fechaKey);
                 const pasado = esPasado(anio, mes, dia);
+                const hoy = esHoy(anio, mes, dia);
 
-                // Un punto por parrillero (no por turno): rojo si ese parrillero
-                // tiene alguna reserva activa ese día (mediodía o noche), verde si está libre.
+                // Un indicador por parrillero: ocupado si tiene alguna
+                // reserva activa ese día (mediodía o noche).
                 const estadoParrilleros = ([1, 2] as const).map((p) =>
                   activas.some((r) => r.parrillero === p)
                 );
@@ -343,49 +344,65 @@ export default function Parrilleros({ usuario, onVolver, onListo }: ParrillerosP
                   <button
                     key={fechaKey}
                     onClick={() => setDiaSeleccionado(fechaKey)}
-                    className={`flex aspect-square flex-col items-center justify-center gap-1.5 rounded-xl border p-1 transition hover:border-blue-500/50 hover:bg-white/10 ${
-                      esHoy(anio, mes, dia)
-                        ? "border-blue-500/50 bg-blue-500/10"
+                    className={`aparecer group relative flex aspect-[1/0.8] flex-col justify-between rounded-2xl border p-2.5 text-left transition-[transform,border-color,background-color] duration-150 hover:-translate-y-0.5 hover:border-line-strong ${
+                      hoy
+                        ? "border-fg bg-surface"
                         : pasado
-                        ? "border-white/5 bg-white/[0.015]"
-                        : "border-white/10 bg-white/[0.04]"
+                        ? "border-transparent bg-transparent"
+                        : "border-line bg-bg"
                     }`}
+                    style={{ "--delay": `${Math.min(index * 12, 360)}ms` } as React.CSSProperties}
                   >
-                    <span
-                      className={`text-sm font-semibold sm:text-base ${
-                        pasado ? "text-gray-600" : "text-white"
-                      }`}
-                    >
-                      {dia}
-                    </span>
+                    <div className="flex items-start justify-between">
+                      <span
+                        className={`text-[15px] font-medium tabular-nums leading-none ${
+                          pasado && !hoy ? "text-subtle" : "text-fg"
+                        }`}
+                      >
+                        {dia}
+                      </span>
+                      {hoy && (
+                        <span className="rounded-full bg-fg px-1.5 py-px text-[9.5px] font-semibold uppercase tracking-wide text-bg">
+                          Hoy
+                        </span>
+                      )}
+                    </div>
+
                     <div className="flex gap-1">
-                      {estadoParrilleros.map((ocupado, i) => (
-                        <span
-                          key={i}
-                          className={`h-2.5 w-2.5 rounded-full ${
-                            pasado
-                              ? ocupado
-                                ? "bg-red-900/50"
-                                : "bg-white/10"
-                              : ocupado
-                              ? "bg-red-500"
-                              : "bg-emerald-500"
-                          }`}
-                        />
-                      ))}
+                      {estadoParrilleros.map((ocupado, i) => {
+                        const color = ocupado ? "#dc4a4a" : "#23a07a";
+                        return (
+                          <span
+                            key={i}
+                            title={`Parrillero ${i + 1} · ${ocupado ? "ocupado" : "libre"}`}
+                            className="flex h-[18px] flex-1 items-center justify-center rounded-md text-[10px] font-semibold tabular-nums"
+                            style={{
+                              backgroundColor: tinte(color, pasado ? 0.07 : 0.15),
+                              color: pasado ? tinte(color, 0.45) : color,
+                            }}
+                          >
+                            {i + 1}
+                          </span>
+                        );
+                      })}
                     </div>
                   </button>
                 );
               })}
             </div>
-          </div>
+          )}
+        </div>
 
-          <p className="mt-6 flex items-center gap-2 text-xs text-gray-500">
-            <span className="h-2.5 w-2.5 rounded-full bg-red-500" /> Ocupado
-            <span className="ml-3 h-2.5 w-2.5 rounded-full bg-emerald-500" /> Libre
-          </p>
-        </>
-      )}
+        <div className="mt-4 flex items-center justify-center gap-5 text-xs text-muted">
+          <span className="flex items-center gap-1.5">
+            <span className="h-2.5 w-2.5 rounded-sm" style={{ backgroundColor: "#23a07a" }} /> Libre
+          </span>
+          <span className="flex items-center gap-1.5">
+            <span className="h-2.5 w-2.5 rounded-sm" style={{ backgroundColor: "#dc4a4a" }} /> Ocupado
+          </span>
+          <span className="text-subtle">· 1 y 2 = parrillero</span>
+        </div>
+      </div>
 
       {diaSeleccionado && (
         <DayGrillModal

@@ -201,55 +201,56 @@ export default function Penalizaciones({ usuario, onVolver }: PenalizacionesProp
   };
 
   return (
-    <main className="flex min-h-screen flex-col items-center bg-[#0d1117] px-4 py-12 text-white sm:px-6 sm:py-16">
-      <div className="mb-8 flex w-full max-w-3xl items-center justify-between">
-        <button
-          onClick={onVolver}
-          className="flex items-center gap-2 rounded-xl border border-white/10 px-4 py-2.5 text-sm text-white transition hover:bg-white/10"
-        >
-          <ArrowLeft size={18} />
-          Volver
-        </button>
-
-        <h1 className="text-2xl font-bold sm:text-3xl">Penalizaciones</h1>
-
+    <main className="flex min-h-screen flex-col items-center bg-bg px-6 pb-24 pt-12 text-fg">
+      <header className="aparecer mb-8 flex w-full max-w-3xl items-end justify-between gap-4">
+        <div>
+          <button
+            onClick={onVolver}
+            className="mb-3 flex items-center gap-1.5 text-[13px] text-muted transition hover:text-fg"
+          >
+            <ArrowLeft size={14} strokeWidth={1.75} />
+            Administración
+          </button>
+          <h1 className="font-display text-5xl leading-none tracking-tight">Penalizaciones</h1>
+          <p className="mt-2 text-sm text-muted">Multas por depto y su estado de pago.</p>
+        </div>
         <button
           onClick={() => setModalNuevaAbierto(true)}
-          className="flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-500"
+          className="flex items-center gap-2 rounded-full bg-fg py-2.5 pl-4 pr-5 text-sm font-medium text-bg shadow-soft transition-[opacity,transform] hover:-translate-y-px hover:opacity-90"
         >
-          <Plus size={18} />
+          <Plus size={16} strokeWidth={2} />
           Nueva
         </button>
-      </div>
+      </header>
 
       {/* Buscador */}
       <div className="mb-6 w-full max-w-3xl">
         <div className="relative">
-          <Search size={18} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-gray-500" />
+          <Search size={18} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-subtle" />
           <input
             type="text"
             value={busqueda}
             onChange={(e) => setBusqueda(e.target.value)}
             placeholder="Buscar por número de depto…"
-            className="w-full rounded-2xl border border-white/10 bg-white/5 py-3 pl-12 pr-4 text-sm text-white outline-none transition placeholder:text-gray-500 focus:outline-2 focus:outline-blue-500"
+            className="w-full rounded-full border border-line bg-surface py-3 pl-12 pr-4 shadow-soft text-sm text-fg outline-none transition placeholder:text-subtle focus:border-line-strong"
           />
         </div>
       </div>
 
       {/* Pestañas */}
-      <div className="mb-6 flex rounded-xl border border-white/10 bg-white/5 p-1">
+      <div className="aparecer mb-6 flex rounded-full border border-line bg-surface p-1 shadow-soft">
         <button
           onClick={() => setTab("activas")}
-          className={`rounded-lg px-5 py-2 text-sm font-medium transition ${
-            tab === "activas" ? "bg-blue-600 text-white" : "text-gray-400 hover:text-white"
+          className={`rounded-full px-5 py-2 text-sm transition ${
+            tab === "activas" ? "bg-fg font-medium text-bg" : "text-muted hover:text-fg"
           }`}
         >
           Penalizaciones activas
         </button>
         <button
           onClick={() => setTab("multas")}
-          className={`rounded-lg px-5 py-2 text-sm font-medium transition ${
-            tab === "multas" ? "bg-blue-600 text-white" : "text-gray-400 hover:text-white"
+          className={`rounded-full px-5 py-2 text-sm transition ${
+            tab === "multas" ? "bg-fg font-medium text-bg" : "text-muted hover:text-fg"
           }`}
         >
           Multas realizadas
@@ -259,7 +260,7 @@ export default function Penalizaciones({ usuario, onVolver }: PenalizacionesProp
       <div className="flex w-full max-w-3xl flex-col gap-4">
         {tab === "activas" ? (
           grupos.length === 0 ? (
-            <p className="text-center text-gray-400">
+            <p className="text-center text-muted">
               {busqueda.trim()
                 ? `No hay deptos con penalizaciones activas para "${busqueda.trim()}".`
                 : "No hay deptos con penalizaciones activas por ahora."}
@@ -269,8 +270,8 @@ export default function Penalizaciones({ usuario, onVolver }: PenalizacionesProp
               const debeMulta = grupo.activas.length >= 3;
               const historialAbierto = historialesAbiertos.has(grupo.apartamento);
               const estado = debeMulta
-                ? { icon: "text-red-400", iconBg: "bg-red-500/15", border: "border-red-500/30", cardBg: "bg-red-500/[0.06]" }
-                : { icon: "text-amber-400", iconBg: "bg-amber-500/15", border: "border-white/10", cardBg: "bg-white/[0.04]" };
+                ? { icon: "text-err", iconBg: "bg-err-soft", border: "border-err-line", cardBg: "bg-err-soft" }
+                : { icon: "text-warn", iconBg: "bg-warn-soft", border: "border-line", cardBg: "bg-bg" };
 
               return (
                 <div
@@ -285,15 +286,15 @@ export default function Penalizaciones({ usuario, onVolver }: PenalizacionesProp
                         <ShieldAlert size={22} />
                       </div>
                       <div>
-                        <p className="text-lg font-bold text-white">Depto {grupo.apartamento}</p>
-                        <p className="text-xs text-gray-400">
+                        <p className="text-lg font-bold text-fg">Depto {grupo.apartamento}</p>
+                        <p className="text-xs text-muted">
                           {grupo.activas.length} de 3 penalizaciones activas
                         </p>
                       </div>
                     </div>
 
                     {debeMulta && (
-                      <span className="flex items-center gap-1.5 whitespace-nowrap rounded-full bg-red-500/15 px-3 py-1 text-xs font-medium text-red-400">
+                      <span className="flex items-center gap-1.5 whitespace-nowrap rounded-full bg-err-soft px-3 py-1 text-xs font-medium text-err">
                         <AlertTriangle size={13} />
                         Debe multa
                       </span>
@@ -310,8 +311,8 @@ export default function Penalizaciones({ usuario, onVolver }: PenalizacionesProp
                           onClick={() => p && setPenalizacionSeleccionada(p)}
                           className={`h-10 w-10 rounded-full border-2 transition ${
                             p
-                              ? "border-red-400/50 bg-red-500 shadow-[0_0_14px_rgba(239,68,68,0.55)] hover:scale-110"
-                              : "border-white/10 bg-white/[0.05] cursor-default"
+                              ? "border-err-line bg-err-solid shadow-[0_0_14px_rgba(239,68,68,0.55)] hover:scale-110"
+                              : "border-line bg-bg cursor-default"
                           }`}
                           title={p ? "Ver motivo" : undefined}
                         />
@@ -323,7 +324,7 @@ export default function Penalizaciones({ usuario, onVolver }: PenalizacionesProp
                     {debeMulta && (
                       <button
                         onClick={() => handlePagarMulta(grupo.apartamento)}
-                        className="flex items-center gap-1.5 rounded-lg bg-blue-600 px-3 py-2 text-xs font-semibold text-white transition hover:bg-blue-500"
+                        className="flex items-center gap-1.5 rounded-lg bg-fg px-3 py-2 text-xs font-semibold text-bg transition hover:opacity-90"
                       >
                         <Check size={14} />
                         Registrar pago de multa
@@ -331,7 +332,7 @@ export default function Penalizaciones({ usuario, onVolver }: PenalizacionesProp
                     )}
                     <button
                       onClick={() => toggleHistorial(grupo.apartamento)}
-                      className="flex items-center gap-1.5 rounded-lg border border-white/10 px-3 py-2 text-xs text-gray-300 transition hover:bg-white/10"
+                      className="flex items-center gap-1.5 rounded-lg border border-line px-3 py-2 text-xs text-fg transition hover:bg-bg"
                     >
                       <History size={14} />
                       {historialAbierto ? "Ocultar" : "Ver"} historial ({grupo.historial.length})
@@ -339,20 +340,20 @@ export default function Penalizaciones({ usuario, onVolver }: PenalizacionesProp
                   </div>
 
                   {historialAbierto && (
-                    <div className="mt-4 flex flex-col gap-2 border-t border-white/10 pt-4">
+                    <div className="mt-4 flex flex-col gap-2 border-t border-line pt-4">
                       {grupo.historial.map((p) => (
                         <div
                           key={p.id}
-                          className="flex items-start justify-between gap-3 rounded-lg border border-white/10 bg-white/[0.03] px-3 py-2 text-xs"
+                          className="flex items-start justify-between gap-3 rounded-lg border border-line bg-bg px-3 py-2 text-xs"
                         >
                           <div>
-                            <p className="text-gray-200">{p.motivo}</p>
-                            <p className="mt-1 text-gray-500">
+                            <p className="text-fg">{p.motivo}</p>
+                            <p className="mt-1 text-subtle">
                               {p.autor} · {formatearFecha(p.fecha)}
                             </p>
                           </div>
                           {p.cicloCerrado && (
-                            <span className="whitespace-nowrap rounded-full bg-white/10 px-2 py-0.5 text-[10px] text-gray-400">
+                            <span className="whitespace-nowrap rounded-full bg-line px-2 py-0.5 text-[10px] text-muted">
                               Multa pagada
                             </span>
                           )}
@@ -365,7 +366,7 @@ export default function Penalizaciones({ usuario, onVolver }: PenalizacionesProp
             })
           )
         ) : multas.length === 0 ? (
-          <p className="text-center text-gray-400">
+          <p className="text-center text-muted">
             {busqueda.trim()
               ? `No hay multas registradas para "${busqueda.trim()}".`
               : "Todavía no se registró el pago de ninguna multa."}
@@ -374,37 +375,37 @@ export default function Penalizaciones({ usuario, onVolver }: PenalizacionesProp
           multas.map((multa) => (
             <div
               key={multa.multaId}
-              className="rounded-2xl border border-white/10 bg-white/[0.04] p-5"
+              className="rounded-2xl border border-line bg-surface shadow-soft p-5"
             >
               <div className="flex items-start justify-between gap-3">
                 <div className="flex items-center gap-3">
-                  <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-emerald-500/15 text-emerald-400">
+                  <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-ok-soft text-ok">
                     <Check size={22} />
                   </div>
                   <div>
-                    <p className="text-lg font-bold text-white">Depto {multa.apartamento}</p>
-                    <p className="text-xs text-gray-400">
+                    <p className="text-lg font-bold text-fg">Depto {multa.apartamento}</p>
+                    <p className="text-xs text-muted">
                       Multa pagada · {formatearFecha(multa.fecha)}
                     </p>
                   </div>
                 </div>
-                <span className="whitespace-nowrap rounded-full bg-emerald-500/15 px-3 py-1 text-xs font-medium text-emerald-400">
+                <span className="whitespace-nowrap rounded-full bg-ok-soft px-3 py-1 text-xs font-medium text-ok">
                   Saldada
                 </span>
               </div>
 
-              <div className="mt-4 flex flex-col gap-2 border-t border-white/10 pt-4">
+              <div className="mt-4 flex flex-col gap-2 border-t border-line pt-4">
                 {multa.penalizaciones.map((p, i) => (
                   <div
                     key={p.id}
-                    className="flex items-start gap-3 rounded-lg border border-white/10 bg-white/[0.03] px-3 py-2 text-xs"
+                    className="flex items-start gap-3 rounded-lg border border-line bg-bg px-3 py-2 text-xs"
                   >
-                    <span className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-red-500/20 text-[10px] font-semibold text-red-400">
+                    <span className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-err-soft text-[10px] font-semibold text-err">
                       {i + 1}
                     </span>
                     <div>
-                      <p className="text-gray-200">{p.motivo}</p>
-                      <p className="mt-1 text-gray-500">
+                      <p className="text-fg">{p.motivo}</p>
+                      <p className="mt-1 text-subtle">
                         {p.autor} · {formatearFecha(p.fecha)}
                       </p>
                     </div>
@@ -412,8 +413,8 @@ export default function Penalizaciones({ usuario, onVolver }: PenalizacionesProp
                 ))}
               </div>
 
-              <p className="mt-3 text-[11px] text-gray-500">
-                Pago registrado por <span className="text-gray-300">{multa.autor}</span>
+              <p className="mt-3 text-[11px] text-subtle">
+                Pago registrado por <span className="text-fg">{multa.autor}</span>
               </p>
             </div>
           ))
@@ -469,56 +470,56 @@ function NuevaPenalizacionModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-md"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-overlay p-4 "
       onClick={onClose}
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-md rounded-3xl border border-white/10 bg-[#171b22]/95 p-6 shadow-2xl backdrop-blur-2xl sm:p-8"
+        className="w-full max-w-md rounded-3xl border border-line bg-surface p-6 shadow-lift sm:p-8"
       >
         <div className="mb-6 flex items-start justify-between">
-          <h2 className="text-xl font-bold text-white">Nueva penalización</h2>
-          <button onClick={onClose} className="rounded-full p-2 transition hover:bg-white/10">
-            <X className="text-white" size={20} />
+          <h2 className="font-display text-[32px] leading-none tracking-tight text-fg">Nueva penalización</h2>
+          <button onClick={onClose} className="rounded-full p-2 transition hover:bg-bg">
+            <X className="text-fg" size={20} />
           </button>
         </div>
 
         <div className="flex flex-col gap-3">
           <div>
-            <label className="mb-1 block text-xs font-medium text-gray-400">Apartamento</label>
+            <label className="mb-1 block text-xs font-medium text-muted">Apartamento</label>
             <input
               autoFocus
               type="text"
               value={apartamento}
               onChange={(e) => setApartamento(e.target.value)}
               placeholder="Ej: 914"
-              className="w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm text-white outline-none transition placeholder:text-gray-500 focus:outline-2 focus:outline-blue-500"
+              className="w-full rounded-lg border border-line bg-bg px-3 py-2 text-sm text-fg outline-none transition placeholder:text-subtle focus:border-line-strong"
             />
           </div>
 
           <div>
-            <label className="mb-1 block text-xs font-medium text-gray-400">
-              Motivo <span className="text-red-400">· obligatorio</span>
+            <label className="mb-1 block text-xs font-medium text-muted">
+              Motivo <span className="text-err">· obligatorio</span>
             </label>
             <textarea
               value={motivo}
               onChange={(e) => setMotivo(e.target.value)}
               placeholder="Ej: Ruidos molestos después de las 23hs"
               rows={3}
-              className="w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm text-white outline-none transition placeholder:text-gray-500 focus:outline-2 focus:outline-blue-500"
+              className="w-full rounded-lg border border-line bg-bg px-3 py-2 text-sm text-fg outline-none transition placeholder:text-subtle focus:border-line-strong"
             />
           </div>
 
           <div className="mt-2 flex gap-2">
             <button
               onClick={onClose}
-              className="flex-1 rounded-lg border border-white/10 px-3 py-2.5 text-sm text-white transition hover:bg-white/10"
+              className="flex-1 rounded-lg border border-line px-3 py-2.5 text-sm text-fg transition hover:bg-bg"
             >
               Cancelar
             </button>
             <button
               onClick={handleConfirmar}
-              className="flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-red-600 px-3 py-2.5 text-sm font-semibold text-white transition hover:bg-red-500"
+              className="flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-err-solid px-3 py-2.5 text-sm font-semibold text-white transition hover:opacity-90"
             >
               <Check size={16} />
               Registrar
@@ -543,31 +544,31 @@ function DetallePenalizacionModal({
 }) {
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-md"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-overlay p-4 "
       onClick={onClose}
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-md rounded-3xl border border-white/10 bg-[#171b22]/95 p-6 shadow-2xl backdrop-blur-2xl sm:p-8"
+        className="w-full max-w-md rounded-3xl border border-line bg-surface p-6 shadow-lift sm:p-8"
       >
         <div className="mb-5 flex items-start justify-between">
-          <h2 className="text-xl font-bold text-white">Depto {penalizacion.apartamento}</h2>
-          <button onClick={onClose} className="rounded-full p-2 transition hover:bg-white/10">
-            <X className="text-white" size={20} />
+          <h2 className="font-display text-[32px] leading-none tracking-tight text-fg">Depto {penalizacion.apartamento}</h2>
+          <button onClick={onClose} className="rounded-full p-2 transition hover:bg-bg">
+            <X className="text-fg" size={20} />
           </button>
         </div>
 
-        <div className="rounded-xl border border-red-500/20 bg-red-500/5 p-4">
-          <p className="text-sm text-gray-100">{penalizacion.motivo}</p>
-          <p className="mt-2 text-xs text-gray-500">
-            Registrado por <span className="text-gray-300">{penalizacion.autor}</span> ·{" "}
+        <div className="rounded-xl border border-err-line bg-err-soft p-4">
+          <p className="text-sm text-fg">{penalizacion.motivo}</p>
+          <p className="mt-2 text-xs text-subtle">
+            Registrado por <span className="text-fg">{penalizacion.autor}</span> ·{" "}
             {formatearFecha(penalizacion.fecha)}
           </p>
         </div>
 
         <button
           onClick={onClose}
-          className="mt-5 w-full rounded-lg border border-white/10 px-3 py-2.5 text-sm text-white transition hover:bg-white/10"
+          className="mt-5 w-full rounded-lg border border-line px-3 py-2.5 text-sm text-fg transition hover:bg-bg"
         >
           Cerrar
         </button>
@@ -591,33 +592,33 @@ function ConfirmarPagoMultaModal({
 }) {
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-md"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-overlay p-4 "
       onClick={onCancelar}
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-sm rounded-3xl border border-white/10 bg-[#171b22]/95 p-6 shadow-2xl backdrop-blur-2xl"
+        className="w-full max-w-sm rounded-3xl border border-line bg-surface p-6 shadow-lift "
       >
-        <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-blue-500/15 text-blue-400">
+        <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-bg text-[#4f6bed]">
           <Check size={22} />
         </div>
 
-        <h2 className="mt-4 text-lg font-bold text-white">Registrar pago de multa</h2>
-        <p className="mt-2 text-sm text-gray-400">
-          ¿Confirmás que el depto <span className="font-medium text-white">{apartamento}</span> pagó la
+        <h2 className="mt-4 text-base font-medium tracking-tight text-fg">Registrar pago de multa</h2>
+        <p className="mt-2 text-sm text-muted">
+          ¿Confirmás que el depto <span className="font-medium text-fg">{apartamento}</span> pagó la
           multa? Los círculos se van a reiniciar, pero las 3 penalizaciones quedan en el historial.
         </p>
 
         <div className="mt-6 flex gap-2">
           <button
             onClick={onCancelar}
-            className="flex-1 rounded-lg border border-white/10 px-3 py-2.5 text-sm text-white transition hover:bg-white/10"
+            className="flex-1 rounded-lg border border-line px-3 py-2.5 text-sm text-fg transition hover:bg-bg"
           >
             Cancelar
           </button>
           <button
             onClick={onConfirmar}
-            className="flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-blue-600 px-3 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-500"
+            className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-fg px-3 py-2.5 text-sm font-medium text-bg transition hover:opacity-90"
           >
             <Check size={16} />
             Confirmar

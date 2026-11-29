@@ -238,16 +238,17 @@ export default function PlanillaParrilleroModal({
 
   return (
     <div
-      className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 p-4 backdrop-blur-md"
+      className="fixed inset-0 z-[60] flex items-center justify-center bg-overlay p-4"
       onClick={onClose}
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="max-h-[90vh] w-full max-w-4xl overflow-y-auto rounded-3xl border border-white/10 bg-[#171b22] shadow-2xl"
+        className="aparecer max-h-[90vh] w-full max-w-4xl overflow-y-auto rounded-3xl border border-line bg-surface text-fg shadow-lift"
+        style={{ transformOrigin: "center" }}
       >
-        <div className="flex items-center justify-between border-b border-white/10 px-5 py-4">
+        <div className="flex items-center justify-between border-b border-line px-6 py-4">
           <div>
-            <p className="font-semibold text-white">
+            <p className="font-medium">
               Planilla {ubicacion === "interior" ? "Interior" : "Exterior"} — {MESES[mes]} {anio}
             </p>
             {!puedeDescargar && (
@@ -256,7 +257,7 @@ export default function PlanillaParrilleroModal({
               </p>
             )}
           </div>
-          <button onClick={onClose} className="rounded-full p-1.5 text-gray-400 transition hover:bg-white/10 hover:text-white">
+          <button onClick={onClose} className="rounded-full p-1.5 text-subtle transition hover:bg-bg hover:text-fg">
             <X size={18} />
           </button>
         </div>
@@ -267,12 +268,12 @@ export default function PlanillaParrilleroModal({
           </div>
         </div>
 
-        <div className="border-t border-white/10 p-4">
+        <div className="border-t border-line p-4">
           <button
             onClick={handleDescargar}
             disabled={!puedeDescargar || descargando}
             title={!puedeDescargar ? "Disponible cuando el mes termine" : undefined}
-            className="flex w-full items-center justify-center gap-2 rounded-lg bg-blue-600 px-3 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-500 disabled:cursor-not-allowed disabled:bg-white/10 disabled:text-gray-500"
+            className="flex w-full items-center justify-center gap-2 rounded-xl bg-fg px-3 py-2.5 text-sm font-medium text-bg transition-opacity enabled:hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-30"
           >
             {descargando ? (
               <Loader2 size={16} className="animate-spin" />

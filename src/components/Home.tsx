@@ -5,6 +5,7 @@ import UserCard from "./UserCard";
 import IngresarPinModal from "./IngresarPinModal";
 import ConfirmarBorradoUsuarioModal from "./ConfirmarBorradoUsuarioModal";
 import Loader from "./Loader";
+import ThemeToggle from "./ThemeToggle";
 import logo from "../assets/logo.png";
 import { obtenerUsuariosDeDB } from "../lib/firebase";
 
@@ -14,7 +15,10 @@ import { obtenerUsuariosDeDB } from "../lib/firebase";
 // código cuando el usuario realmente navega ahí. En hardware limitado
 // (CPU vieja, o simplemente para no tirar de más JS de una), esto baja
 // mucho el trabajo que hay que hacer en el primer render.
-import Dashboard from "./Dashboard";
+import Dashboard, { SinAccesoAdministracionModal } from "./Dashboard";
+import Sidebar from "./Sidebar";
+import Soporte from "./Soporte";
+import { cargarResumen, alertasPorModulo, RESUMEN_VACIO, type Resumen } from "../lib/resumen";
 const Notas = lazy(() => import("./Notas"));
 const Parrilleros = lazy(() => import("./Parrilleros"));
 const Ingresos = lazy(() => import("./Ingresos"));
@@ -31,6 +35,8 @@ interface Usuario {
   gmail: string;
   telefono: string;
   contrasena: string;
+  // Opcional: los usuarios viejos de Firestore no lo tienen (= sin acceso).
+  accesoAdministracion?: boolean;
 }
 
 type Vista =
@@ -43,7 +49,8 @@ type Vista =
   | "administracion"
   | "contactos"
   | "residentes" // Propietarios/Inquilinos — acá se van sumando el resto
-  | "controlTag"; // Controles/Tag
+  | "controlTag" // Controles/Tag
+  | "soporte";
 
 const SESION_KEY = "torreantares_sesion";
 
@@ -63,7 +70,28 @@ const VISTA_A_PATH: Record<Vista, string> = {
   contactos: "/contactos",
   residentes: "/propietarios-inquilinos",
   controlTag: "/controles-tag",
+  soporte: "/soporte",
 };
+
+// Nombre del módulo (como aparece en el Dashboard / menú lateral) ->
+// vista interna + mensaje del loader. Soporte no tiene fetch propio
+// (no llama a onListo), así que va sin loader.
+const MODULO_A_VISTA: Record<string, { vista: Vista; mensaje?: string }> = {
+  Notas: { vista: "notas", mensaje: "Cargando notas…" },
+  Parrilleros: { vista: "parrilleros", mensaje: "Cargando parrilleros…" },
+  Ingresos: { vista: "ingresos", mensaje: "Cargando ingresos…" },
+  "Propietarios/Inquilinos": { vista: "residentes", mensaje: "Cargando propietarios/inquilinos…" },
+  Cocheras: { vista: "cocheras", mensaje: "Cargando cocheras…" },
+  UTE: { vista: "ute", mensaje: "Cargando UTE…" },
+  Administración: { vista: "administracion", mensaje: "Cargando administración…" },
+  Contactos: { vista: "contactos", mensaje: "Cargando contactos…" },
+  "Controles/Tag": { vista: "controlTag", mensaje: "Cargando controles/tags…" },
+  Soporte: { vista: "soporte" },
+};
+
+const VISTA_A_MODULO: Partial<Record<Vista, string>> = Object.fromEntries(
+  Object.entries(MODULO_A_VISTA).map(([nombre, { vista }]) => [vista, nombre])
+);
 
 const PATH_A_VISTA: Partial<Record<string, Vista>> = Object.fromEntries(
   Object.entries(VISTA_A_PATH).map(([vista, path]) => [path, vista as Vista])
@@ -109,6 +137,12 @@ export default function Home() {
   const loaderInicioRef = useRef<number | null>(null);
   const loaderTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  // Datos del día (resumen + avisos) que comparten el Dashboard y el
+  // menú lateral. Se cargan al iniciar sesión y al volver al Dashboard.
+  const [resumen, setResumen] = useState<Resumen>(RESUMEN_VACIO);
+  const [cargandoResumen, setCargandoResumen] = useState(true);
+  const [mostrarSinAcceso, setMostrarSinAcceso] = useState(false);
+
   // Los usuarios ahora viven en Firestore, no en localStorage.
   const [usuarios, setUsuarios] = useState<Usuario[]>([]);
   const [cargandoUsuarios, setCargandoUsuarios] = useState(true);
@@ -132,6 +166,19 @@ export default function Home() {
   useEffect(() => {
     cargarUsuarios();
   }, []);
+
+  useEffect(() => {
+    if (!usuarioActivo || vista !== "dashboard") return;
+    let cancelado = false;
+    cargarResumen().then((r) => {
+      if (cancelado) return;
+      setResumen(r);
+      setCargandoResumen(false);
+    });
+    return () => {
+      cancelado = true;
+    };
+  }, [usuarioActivo, vista]);
 
   // Si de verdad no hay sesión (no había nada en sessionStorage) y la URL
   // apunta a un módulo protegido, no hay forma de mostrar esa pantalla —
@@ -269,37 +316,23 @@ export default function Home() {
   };
 
   const handleNavigate = (modulo: string) => {
-    if (modulo === "Notas") {
-      iniciarCarga("Cargando notas…");
-      setVista("notas");
-    } else if (modulo === "Parrilleros") {
-      iniciarCarga("Cargando parrilleros…");
-      setVista("parrilleros");
-    } else if (modulo === "Ingresos") {
-      iniciarCarga("Cargando ingresos…");
-      setVista("ingresos");
-    } else if (modulo === "Propietarios/Inquilinos") {
-      iniciarCarga("Cargando propietarios/inquilinos…");
-      setVista("residentes");
-    } else if (modulo === "Cocheras") {
-      iniciarCarga("Cargando cocheras…");
-      setVista("cocheras");
-    } else if (modulo === "UTE") {
-      iniciarCarga("Cargando UTE…");
-      setVista("ute");
-    } else if (modulo === "Administración") {
-      iniciarCarga("Cargando administración…");
-      setVista("administracion");
-    } else if (modulo === "Contactos") {
-      iniciarCarga("Cargando contactos…");
-      setVista("contactos");
-    } else if (modulo === "Controles/Tag") {
-      iniciarCarga("Cargando controles/tags…");
-      setVista("controlTag");
-    } else {
-      // 🔽 Acá luego sumamos el resto
-      console.log(`Módulo "${modulo}" todavía no implementado`);
+    if (modulo === "Administración" && !usuarioActivo?.accesoAdministracion) {
+      setMostrarSinAcceso(true);
+      return;
     }
+
+    const destino = MODULO_A_VISTA[modulo];
+    if (!destino) {
+      console.log(`Módulo "${modulo}" todavía no implementado`);
+      return;
+    }
+    // Si ya estamos ahí (ej. clic en el menú lateral sobre la sección
+    // actual) no hacemos nada: el módulo no se vuelve a montar, así que
+    // nunca llamaría a onListo y el loader quedaría colgado.
+    if (destino.vista === vista) return;
+
+    if (destino.mensaje) iniciarCarga(destino.mensaje);
+    setVista(destino.vista);
   };
 
   const handleVolverAlDashboard = () => {
@@ -352,6 +385,18 @@ export default function Home() {
         // descargando/compilando. El propio Loader ya cubre visualmente
         // ese lapso porque iniciarCarga() se llama antes de cambiar de
         // vista, así que acá el fallback casi nunca llega a verse.
+        //
+        // El menú lateral es fixed y flota por encima: no empuja el
+        // contenido, así cada pantalla queda centrada en todo el ancho.
+        <div>
+          <Sidebar
+            usuario={usuarioActivo}
+            activo={VISTA_A_MODULO[vista] ?? null}
+            onInicio={handleVolverAlDashboard}
+            onNavigate={handleNavigate}
+            onCerrarSesion={handleVolver}
+            alertas={alertasPorModulo(resumen)}
+          />
         <Suspense fallback={null}>
           {vista === "notas" ? (
             <Notas usuario={usuarioActivo} onVolver={handleVolverAlDashboard} onListo={handleListo} />
@@ -371,93 +416,79 @@ export default function Home() {
             <Contactos usuario={usuarioActivo} usuarios={usuarios} onVolver={handleVolverAlDashboard} onListo={handleListo} />
           ) : vista === "controlTag" ? (
             <ControlTag usuario={usuarioActivo} onVolver={handleVolverAlDashboard} onListo={handleListo} />
+          ) : vista === "soporte" ? (
+            <Soporte onVolver={handleVolverAlDashboard} />
           ) : (
             <Dashboard
               usuario={usuarioActivo}
               onVolver={handleVolver}
               onNavigate={handleNavigate}
               onListo={handleListo}
+              resumen={resumen}
+              cargandoResumen={cargandoResumen}
             />
           )}
         </Suspense>
+        </div>
       ) : (
         <>
-          <main className="relative flex min-h-screen flex-col items-center overflow-hidden bg-[#0d1117] text-white">
-            {/*
-              Antes había acá dos capas: el logo con doble drop-shadow
-              encadenado, más una capa extra con backdrop-blur-sm a
-              pantalla completa encima. Esa combinación es carísima en
-              GPUs con soporte de compositing limitado (típico en
-              Windows 7, sin drivers actualizados): Chrome puede caer a
-              rasterizar esa capa por software, lo que se siente como
-              lag general aunque la CPU esté sobrada.
+          <main className="relative flex min-h-screen flex-col bg-bg text-fg">
+            <ThemeToggle className="absolute right-8 top-6 z-10" />
 
-              La dejamos en una sola capa: un único drop-shadow (más
-              barato que dos encadenados) y sin backdrop-blur — en su
-              lugar, un fondo semitransparente simple que da un efecto
-              visual muy similar sin pedirle nada al compositor.
-            */}
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-0 bg-center bg-no-repeat opacity-45"
-              style={{
-                backgroundImage: `url(${logo.src})`,
-                backgroundSize: "42%",
-                filter: "drop-shadow(0 0 70px rgba(255,255,255,0.3))",
-              }}
-            />
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-0 bg-[#0d1117]/60"
-            />
+            <div className="flex w-full flex-1 flex-col items-center justify-center px-6 py-16">
+              {/* Logo grande: el PNG es blanco, así que en modo claro lo
+                  invertimos a negro con un filter (sin imágenes extra). */}
+              <div className="aparecer mb-14 flex flex-col items-center">
+                <img
+                  src={logo.src}
+                  alt="Torre Antares"
+                  className="h-36 w-36 object-contain invert transition-[filter] duration-300 dark:invert-0"
+                />
+                <h1 className="mt-6 font-display text-5xl leading-none tracking-tight">
+                  Torre Antares
+                </h1>
+                <div className="mt-5 h-px w-12 bg-line-strong" />
+              </div>
 
-            <div className="relative z-10 flex w-full flex-1 flex-col items-center">
-              <h1 className="mt-30 text-6xl font-bold">
-  Torre Antares
-</h1>
-
-              <div className="flex flex-1 items-center justify-center w-full">
-                {cargandoUsuarios ? (
-                  // El Loader de arriba (visible=cargandoUsuarios) ya cubre
-                  // toda la pantalla mientras esto carga, así que acá no
-                  // hace falta renderizar nada — evitamos que quede un
-                  // hueco vacío debajo del loader.
-                  null
-                ) : errorUsuarios ? (
-                  <p className="text-red-400">{errorUsuarios}</p>
-                ) : (
-                  // Grid de 4 columnas fijas: la card "Agregar usuario" va
-                  // primero en el JSX (siempre ocupa la primera celda) y
-                  // los usuarios se acomodan después, en orden, wrappeando
-                  // automáticamente cada 4 elementos. Usamos grid en vez de
-                  // flex-wrap porque flex-wrap centra la última fila
-                  // incompleta, lo que rompe la alineación en 4 columnas
-                  // prolijas apenas el total de cards no es múltiplo de 4.
-                  <div className="grid grid-cols-4 gap-8">
-
+              {cargandoUsuarios ? (
+                // El Loader de arriba (visible=cargandoUsuarios) ya cubre
+                // toda la pantalla mientras esto carga.
+                null
+              ) : errorUsuarios ? (
+                <p className="text-sm text-danger">{errorUsuarios}</p>
+              ) : (
+                // Grid de 4 columnas fijas: "Agregar usuario" siempre ocupa
+                // la primera celda y los usuarios se acomodan después. Grid
+                // (y no flex-wrap) para que la última fila incompleta quede
+                // alineada a la izquierda y no centrada.
+                <div className="grid grid-cols-4 gap-6">
+                  <div className="aparecer" style={{ "--delay": "120ms" } as React.CSSProperties}>
                     <AddUserCard onClick={handleOpenCreateModal} />
+                  </div>
 
-                    {usuariosOrdenados.map((usuario) => {
-                      // Los handlers de editar/borrar trabajan con el índice
-                      // dentro del array original "usuarios" (así funciona
-                      // el resto del componente, ej. usuarios[editingIndex]),
-                      // así que lo recalculamos acá aunque el orden visual
-                      // sea distinto.
-                      const indexReal = usuarios.indexOf(usuario);
-                      return (
+                  {usuariosOrdenados.map((usuario, i) => {
+                    // Los handlers de editar/borrar trabajan con el índice
+                    // dentro del array original "usuarios", así que lo
+                    // recalculamos acá aunque el orden visual sea distinto.
+                    const indexReal = usuarios.indexOf(usuario);
+                    return (
+                      // Cada card entra un poquito después que la anterior.
+                      <div
+                        key={indexReal}
+                        className="aparecer"
+                        style={{ "--delay": `${160 + i * 40}ms` } as React.CSSProperties}
+                      >
                         <UserCard
-                          key={indexReal}
                           usuario={usuario}
                           onEdit={() => handleEditUser(indexReal)}
                           onDelete={() => handleSolicitarBorrado(indexReal)}
                           onLogin={() => handleIntentarLogin(usuario)}
                         />
-                      );
-                    })}
-
-                  </div>
-                )}
-              </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           </main>
 
@@ -475,6 +506,10 @@ export default function Home() {
             onCoincide={handlePinCoincide}
           />
         </>
+      )}
+
+      {mostrarSinAcceso && (
+        <SinAccesoAdministracionModal onClose={() => setMostrarSinAcceso(false)} />
       )}
 
       <ConfirmarBorradoUsuarioModal

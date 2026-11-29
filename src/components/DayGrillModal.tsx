@@ -149,11 +149,12 @@ function puedeReservarTurno(fecha: string, turno: Turno, temporada: "verano" | "
 function formatearFechaTitulo(fecha: string) {
   const [anio, mes, dia] = fecha.split("-").map(Number);
   const d = new Date(anio, mes - 1, dia);
-  return d.toLocaleDateString("es-UY", {
+  const texto = d.toLocaleDateString("es-UY", {
     weekday: "long",
     day: "numeric",
     month: "long",
   });
+  return texto.charAt(0).toUpperCase() + texto.slice(1);
 }
 
 function formatearHora(iso: string) {
@@ -173,48 +174,107 @@ function formatearImporte(valor: number) {
   });
 }
 
+// Colores de estado (hex planos: Chrome 109 no soporta color-mix).
+const VERDE = "#23a07a";
+const AMBAR = "#d19a12";
+const ROJO = "#dc4a4a";
+
+function rgba(hex: string, alfa: number) {
+  const n = parseInt(hex.slice(1), 16);
+  return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${alfa})`;
+}
+
+// Pastilla de estado: "Pagado" / "Pendiente"
+function EstadoPago({ pagado }: { pagado: boolean }) {
+  const color = pagado ? VERDE : AMBAR;
+  return (
+    <span
+      className="rounded-full px-2 py-0.5 text-[11px] font-medium"
+      style={{ backgroundColor: rgba(color, 0.14), color }}
+    >
+      {pagado ? "Pagado" : "Pendiente"}
+    </span>
+  );
+}
+
+// Selector de dos o más opciones en forma de pastilla (mismo estilo que
+// Adentro/Afuera en la pantalla de Parrilleros).
+function Segmentado<T extends string>({
+  opciones,
+  valor,
+  onCambiar,
+}: {
+  opciones: { key: T; label: string; Icon?: typeof Sun }[];
+  valor: T;
+  onCambiar: (v: T) => void;
+}) {
+  return (
+    <div className="flex rounded-full border border-line bg-bg p-1">
+      {opciones.map(({ key, label, Icon }) => (
+        <button
+          key={key}
+          type="button"
+          onClick={() => onCambiar(key)}
+          className={`flex flex-1 items-center justify-center gap-1.5 rounded-full px-4 py-2 text-sm transition ${
+            valor === key ? "bg-fg font-medium text-bg shadow-soft" : "text-muted hover:text-fg"
+          }`}
+        >
+          {Icon && <Icon size={15} strokeWidth={1.75} />}
+          {label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+const claseInput =
+  "w-full rounded-xl border border-line bg-bg px-4 py-3 text-sm text-fg outline-none transition placeholder:text-subtle focus:border-line-strong";
+
+function Etiqueta({ children }: { children: React.ReactNode }) {
+  return <p className="mb-2 text-[11px] font-medium uppercase tracking-[0.12em] text-subtle">{children}</p>;
+}
+
 function SlotButton({
+  parrillero,
   reserva,
   seleccionado,
   permiteReservar,
   onClick,
 }: {
+  parrillero: 1 | 2;
   reserva: ReservaParrillero | undefined;
   seleccionado: boolean;
   permiteReservar: boolean;
   onClick: () => void;
 }) {
-  if (seleccionado) {
-    const estilos = reserva
-      ? reserva.pagado
-        ? "border-red-500/50 bg-red-500/10 text-red-300"
-        : "border-amber-500/50 bg-amber-500/10 text-amber-300"
-      : "border-emerald-500/50 bg-emerald-500/10 text-emerald-300";
+  const base =
+    "flex w-full flex-col items-start gap-3 rounded-2xl border p-4 text-left transition-[transform,border-color,background-color] duration-150";
+
+  if (!reserva && !permiteReservar) {
     return (
-      <button
-        onClick={onClick}
-        className={`w-full rounded-lg border-2 px-3 py-3 text-sm font-semibold transition ${estilos}`}
-      >
-        Seleccionado
-      </button>
+      <div className={`${base} cursor-not-allowed border-dashed border-line`}>
+        <span className="text-sm font-medium text-subtle">Parrillero {parrillero}</span>
+        <span className="text-xs text-subtle">No disponible</span>
+      </div>
     );
   }
 
   if (!reserva) {
-    if (!permiteReservar) {
-      return (
-        <div className="w-full cursor-not-allowed rounded-lg border border-dashed border-white/10 py-3 text-center text-sm text-gray-600">
-          No disponible
-        </div>
-      );
-    }
-
     return (
       <button
         onClick={onClick}
-        className="w-full rounded-lg border border-dashed border-emerald-500/30 py-3 text-sm text-emerald-400/90 transition hover:border-emerald-400/60 hover:text-emerald-300"
+        className={`${base} group hover:-translate-y-0.5 ${
+          seleccionado ? "border-fg" : "border-line hover:border-line-strong"
+        }`}
+        style={{ backgroundColor: rgba(VERDE, 0.06) }}
       >
-        Libre · Reservar
+        <span className="flex w-full items-center justify-between">
+          <span className="text-sm font-medium">Parrillero {parrillero}</span>
+          <span className="h-2 w-2 rounded-full" style={{ backgroundColor: VERDE }} />
+        </span>
+        <span className="text-xs font-medium" style={{ color: VERDE }}>
+          Libre · Reservar →
+        </span>
       </button>
     );
   }
@@ -222,40 +282,41 @@ function SlotButton({
   return (
     <button
       onClick={onClick}
-      className={`flex w-full items-center justify-between rounded-lg border px-3 py-3 text-sm transition ${
-        reserva.pagado
-          ? "border-red-500/30 bg-red-500/[0.07] text-red-300 hover:bg-red-500/[0.12]"
-          : "border-amber-500/30 bg-amber-500/[0.07] text-amber-300 hover:bg-amber-500/[0.12]"
-      }`}
+      className={`${base} hover:-translate-y-0.5 ${seleccionado ? "border-fg" : "border-line hover:border-line-strong"}`}
+      style={{ backgroundColor: rgba(ROJO, 0.06) }}
     >
-      <span className="font-semibold">Unidad {reserva.unidad}</span>
-      <span className="flex items-center gap-1 text-xs">{reserva.pagado ? "Pagado" : "Pendiente"}</span>
+      <span className="flex w-full items-center justify-between">
+        <span className="text-sm font-medium">Parrillero {parrillero}</span>
+        <span className="h-2 w-2 rounded-full" style={{ backgroundColor: ROJO }} />
+      </span>
+      <span className="flex w-full items-center justify-between gap-2">
+        <span className="text-[15px] font-medium">Unidad {reserva.unidad}</span>
+        <EstadoPago pagado={reserva.pagado} />
+      </span>
     </button>
   );
 }
 
-// Reemplaza al window.alert() del navegador (ese cartel gris feo con el
-// nombre del sitio) por un modal propio, con el mismo lenguaje visual que
-// el resto de la app.
+// Reemplaza al window.alert() del navegador por un modal propio.
 function AvisoModal({ mensaje, onCerrar }: { mensaje: string; onCerrar: () => void }) {
   return (
-    <div
-      className="fixed inset-0 z-[70] flex items-center justify-center bg-black/60 p-4 backdrop-blur-md"
-      onClick={onCerrar}
-    >
+    <div className="fixed inset-0 z-[70] flex items-center justify-center bg-overlay p-4" onClick={onCerrar}>
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-sm rounded-3xl border border-amber-500/25 bg-[#171b22]/95 p-6 text-center shadow-2xl backdrop-blur-2xl"
+        className="aparecer w-full max-w-sm rounded-2xl border border-line bg-surface p-6 text-center text-fg shadow-lift"
       >
-        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-500/15 text-amber-400">
-          <TriangleAlert size={22} />
+        <div
+          className="mx-auto flex h-12 w-12 items-center justify-center rounded-full"
+          style={{ backgroundColor: rgba(AMBAR, 0.14), color: AMBAR }}
+        >
+          <TriangleAlert size={20} strokeWidth={1.75} />
         </div>
 
-        <p className="mt-4 text-sm leading-relaxed text-gray-200">{mensaje}</p>
+        <p className="mt-4 text-sm leading-relaxed">{mensaje}</p>
 
         <button
           onClick={onCerrar}
-          className="mt-5 w-full rounded-lg bg-blue-600 px-3 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-500"
+          className="mt-6 w-full rounded-xl bg-fg px-3 py-2.5 text-sm font-medium text-bg transition-opacity hover:opacity-90"
         >
           Entendido
         </button>
@@ -264,15 +325,9 @@ function AvisoModal({ mensaje, onCerrar }: { mensaje: string; onCerrar: () => vo
   );
 }
 
-// Antes esto era un panel que se desplegaba inline, debajo de los dos
-// botones de "Parrillero 1 / Parrillero 2", dentro del mismo modal — daba
-// la sensación de que el modal "crecía" en vez de abrir algo nuevo, y no
-// mostraba ningún contexto (día, turno, ubicación, precio), obligando a
-// adivinar o volver a mirar atrás. Ahora es su propio modal, más grande,
-// con una franja de contexto arriba (fecha · turno · ubicación) y el
-// precio destacado, para que quede claro qué se está por cobrar sin tener
-// que salir de acá. La lógica interna (reservar, marcar pagado, cancelar
-// con motivo obligatorio) es exactamente la misma que tenía el panel viejo.
+// Modal de un parrillero puntual: reservar, ver detalle, marcar pagado o
+// cancelar (con motivo obligatorio). Arriba muestra el contexto (fecha,
+// turno, ubicación) y el precio, para que quede claro qué se está cobrando.
 function SlotDetailModal({
   parrillero,
   fecha,
@@ -340,61 +395,49 @@ function SlotDetailModal({
     onCerrar();
   };
 
+  const puedeConfirmar = unidad.trim() !== "" && nombreCliente.trim() !== "";
+
   return (
-    <div
-      className="fixed inset-0 z-[60] flex items-center justify-center bg-black/70 p-4 backdrop-blur-md"
-      onClick={onCerrar}
-    >
+    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-overlay p-4" onClick={onCerrar}>
       <div
         onClick={(e) => e.stopPropagation()}
-        className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-3xl border border-white/10 bg-[#171b22]/95 shadow-2xl backdrop-blur-2xl"
+        className="burbuja-entrar max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-3xl border border-line bg-surface text-fg shadow-lift"
+        style={{ transformOrigin: "center" }}
       >
         {/* Encabezado */}
-        <div className="flex items-start justify-between border-b border-white/5 px-7 pb-5 pt-7">
+        <div className="flex items-start justify-between px-7 pt-7">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-wider text-gray-500">
-              Parrillero {parrillero}
-            </p>
-            <h2 className="mt-1 text-2xl font-bold text-white">
+            <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-subtle">Parrillero {parrillero}</p>
+            <h2 className="mt-1.5 font-display text-4xl leading-none tracking-tight">
               {reserva ? `Unidad ${reserva.unidad}` : "Nueva reserva"}
             </h2>
           </div>
-
           <button
             onClick={onCerrar}
-            className="shrink-0 rounded-full p-2 transition hover:bg-white/10"
+            aria-label="Cerrar"
+            className="rounded-full p-1.5 text-subtle transition hover:bg-bg hover:text-fg"
           >
-            <X className="text-white" size={20} />
+            <X size={18} strokeWidth={1.75} />
           </button>
         </div>
 
-        <div className="px-7 py-6">
-          {/* Franja de contexto: fecha, turno y ubicación de un vistazo,
-              sin tener que volver al modal anterior para recordarlas. */}
-          <div className="mb-4 flex flex-wrap gap-2">
-            <span className="flex items-center gap-1.5 rounded-full bg-white/5 px-3 py-1.5 text-xs font-medium capitalize text-gray-300">
-              <CalendarDays size={14} className="text-gray-400" />
-              {formatearFechaTitulo(fecha)}
-            </span>
-            <span className="flex items-center gap-1.5 rounded-full bg-white/5 px-3 py-1.5 text-xs font-medium text-gray-300">
-              <infoTurno.Icon size={14} className="text-gray-400" />
-              {infoTurno.label} · {horario}
-            </span>
-            <span className="flex items-center gap-1.5 rounded-full bg-white/5 px-3 py-1.5 text-xs font-medium text-gray-300">
-              <MapPin size={14} className="text-gray-400" />
-              {infoUbicacion.label}
-            </span>
-          </div>
-
-          {/* Precio destacado — mismo lenguaje visual que la card de
-              precio del modal de fecha, para mantener consistencia. */}
-          <div className="mb-6 flex items-center gap-4 rounded-2xl border border-emerald-500/25 bg-emerald-500/[0.07] px-5 py-4">
-            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-400">
-              <CircleDollarSign size={22} />
+        <div className="px-7 pb-7 pt-5">
+          {/* Contexto + precio en una sola tarjeta */}
+          <div className="mb-6 flex items-center justify-between gap-4 rounded-2xl border border-line bg-bg px-5 py-4">
+            <div className="flex flex-col gap-1.5 text-[13px] text-muted">
+              <span className="flex items-center gap-2">
+                <CalendarDays size={14} strokeWidth={1.75} /> {formatearFechaTitulo(fecha)}
+              </span>
+              <span className="flex items-center gap-2">
+                <infoTurno.Icon size={14} strokeWidth={1.75} /> {infoTurno.label} · {horario}
+              </span>
+              <span className="flex items-center gap-2">
+                <MapPin size={14} strokeWidth={1.75} /> {infoUbicacion.label}
+              </span>
             </div>
-            <div>
-              <p className="text-xs font-medium text-emerald-300/80">Precio del parrillero</p>
-              <p className="text-3xl font-bold leading-tight text-white">
+            <div className="text-right">
+              <p className="text-[11px] uppercase tracking-[0.12em] text-subtle">Precio</p>
+              <p className="font-display text-4xl leading-none tracking-tight">
                 {formatearImporte(reserva ? reserva.importe : precio)}
               </p>
             </div>
@@ -402,24 +445,24 @@ function SlotDetailModal({
 
           {reserva ? (
             modo === "cancelar" ? (
-              <div className="flex flex-col gap-4">
-                <p className="text-sm leading-relaxed text-gray-400">
+              <div className="aparecer flex flex-col gap-4">
+                <p className="text-sm leading-relaxed text-muted">
                   Unidad {reserva.unidad}
                   {reserva.pagado && ` · se debe devolver ${formatearImporte(reserva.importe)}`}. Esto cierra la
                   reserva y deja el motivo registrado en una nota firmada por vos.
                 </p>
 
                 <div>
-                  <label className="mb-1.5 block text-xs font-medium text-gray-400">
-                    Motivo <span className="text-red-400">· obligatorio</span>
-                  </label>
+                  <Etiqueta>
+                    Motivo <span style={{ color: ROJO }}>· obligatorio</span>
+                  </Etiqueta>
                   <textarea
                     autoFocus
                     value={motivo}
                     onChange={(e) => setMotivo(e.target.value)}
                     placeholder="Ej: Se canceló por lluvia"
                     rows={4}
-                    className="w-full rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-white outline-none transition placeholder:text-gray-500 focus:outline-2 focus:outline-blue-500"
+                    className={claseInput}
                   />
                 </div>
 
@@ -429,70 +472,52 @@ function SlotDetailModal({
                       setModo("detalle");
                       setMotivo("");
                     }}
-                    className="flex-1 rounded-xl border border-white/10 px-4 py-3 text-sm font-medium text-white transition hover:bg-white/10"
+                    className="flex-1 rounded-xl border border-line px-4 py-3 text-sm transition hover:bg-bg"
                   >
                     Volver
                   </button>
                   <button
                     onClick={handleConfirmarCancelacion}
-                    className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-red-600 px-4 py-3 text-sm font-semibold text-white transition hover:bg-red-500"
+                    className="flex flex-1 items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-medium text-white transition-opacity hover:opacity-90"
+                    style={{ backgroundColor: ROJO }}
                   >
-                    <Check size={16} />
+                    <Check size={16} strokeWidth={2} />
                     Confirmar cancelación
                   </button>
                 </div>
               </div>
             ) : (
               <div className="flex flex-col gap-5">
-                <div className="flex items-center gap-2">
-                  {reserva.pagado ? (
-                    <span className="rounded-full bg-red-500/15 px-3 py-1 text-xs font-medium text-red-400">
-                      Pagado
-                    </span>
-                  ) : (
-                    <span className="rounded-full bg-amber-500/15 px-3 py-1 text-xs font-medium text-amber-400">
-                      Pendiente de pago
-                    </span>
-                  )}
-                </div>
-
-                <div className="grid grid-cols-1 gap-4 rounded-xl border border-white/10 bg-white/[0.03] p-4 sm:grid-cols-2">
+                <div className="grid grid-cols-2 gap-x-6 gap-y-4">
+                  <Dato titulo="Inquilino" valor={reserva.nombreCliente} />
                   <div>
-                    <p className="text-xs font-medium text-gray-500">Inquilino</p>
-                    <p className="mt-0.5 text-sm text-gray-200">{reserva.nombreCliente}</p>
-                  </div>
-                  {reserva.emailCliente && (
-                    <div>
-                      <p className="text-xs font-medium text-gray-500">Mail</p>
-                      <p className="mt-0.5 truncate text-sm text-gray-200">{reserva.emailCliente}</p>
+                    <p className="text-xs text-subtle">Estado</p>
+                    <div className="mt-1">
+                      <EstadoPago pagado={reserva.pagado} />
                     </div>
-                  )}
-                  <div>
-                    <p className="text-xs font-medium text-gray-500">Registrado por</p>
-                    <p className="mt-0.5 text-sm text-gray-200">{reserva.autor}</p>
                   </div>
-                  <div>
-                    <p className="text-xs font-medium text-gray-500">Fecha de registro</p>
-                    <p className="mt-0.5 text-sm text-gray-200">{formatearHora(reserva.fechaCreacion)}</p>
-                  </div>
+                  {reserva.emailCliente && <Dato titulo="Mail" valor={reserva.emailCliente} />}
+                  <Dato titulo="Registrado por" valor={reserva.autor} />
+                  <Dato titulo="Fecha de registro" valor={formatearHora(reserva.fechaCreacion)} />
                 </div>
 
-                <div className="flex gap-3">
+                <div className="flex gap-3 border-t border-line pt-5">
                   {!reserva.pagado && (
                     <button
                       onClick={() => onTogglePagado(reserva.id)}
-                      className="flex flex-1 items-center justify-center gap-2 rounded-xl border border-white/10 px-4 py-3 text-sm font-medium text-white transition hover:bg-white/10"
+                      className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-fg px-4 py-3 text-sm font-medium text-bg transition-opacity hover:opacity-90"
                     >
-                      <CircleDollarSign size={16} />
+                      <CircleDollarSign size={16} strokeWidth={1.75} />
                       Marcar pagado
                     </button>
                   )}
                   <button
                     onClick={() => setModo("cancelar")}
-                    className="flex flex-1 items-center justify-center gap-2 rounded-xl border border-red-500/20 bg-red-500/10 px-4 py-3 text-sm font-medium text-red-400 transition hover:bg-red-500/20"
+                    className="flex flex-1 items-center justify-center gap-2 rounded-xl border border-line px-4 py-3 text-sm transition hover:bg-bg"
+                    style={{ color: ROJO }}
                   >
-                    <Ban size={16} />
-                    Cancelar
+                    <Ban size={16} strokeWidth={1.75} />
+                    Cancelar reserva
                   </button>
                 </div>
               </div>
@@ -500,82 +525,70 @@ function SlotDetailModal({
           ) : (
             <div className="flex flex-col gap-4">
               <div>
-                <label className="mb-1.5 block text-xs font-medium text-gray-400">Nombre del inquilino</label>
+                <Etiqueta>Nombre del inquilino</Etiqueta>
                 <input
                   autoFocus
                   type="text"
                   value={nombreCliente}
                   onChange={(e) => setNombreCliente(e.target.value)}
                   placeholder="Ej: Martín Pérez"
-                  className="w-full rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-white outline-none transition placeholder:text-gray-500 focus:outline-2 focus:outline-blue-500"
+                  className={claseInput}
                 />
               </div>
 
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="mb-1.5 block text-xs font-medium text-gray-400">Número de apartamento</label>
+                  <Etiqueta>Apartamento</Etiqueta>
                   <input
                     type="text"
                     value={unidad}
                     onChange={(e) => setUnidad(e.target.value)}
                     placeholder="Ej: 1015"
-                    className="w-full rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-white outline-none transition placeholder:text-gray-500 focus:outline-2 focus:outline-blue-500"
+                    className={claseInput}
                   />
                 </div>
-
                 <div>
-                  <label className="mb-1.5 block text-xs font-medium text-gray-400">Mail (opcional)</label>
+                  <Etiqueta>Mail (opcional)</Etiqueta>
                   <input
                     type="email"
                     value={emailCliente}
                     onChange={(e) => setEmailCliente(e.target.value)}
                     placeholder="Para enviarle la boleta"
-                    className="w-full rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-white outline-none transition placeholder:text-gray-500 focus:outline-2 focus:outline-blue-500"
+                    className={claseInput}
                   />
                 </div>
               </div>
 
               <div>
-                <label className="mb-1.5 block text-xs font-medium text-gray-400">Estado del pago</label>
-                <div className="flex rounded-xl border border-white/10 bg-white/5 p-1">
-                  <button
-                    type="button"
-                    onClick={() => setPagado(false)}
-                    className={`flex-1 rounded-lg py-2.5 text-sm font-medium transition ${
-                      !pagado ? "bg-amber-500/20 text-amber-300" : "text-gray-400 hover:text-white"
-                    }`}
-                  >
-                    Se debe cobrar
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setPagado(true)}
-                    className={`flex-1 rounded-lg py-2.5 text-sm font-medium transition ${
-                      pagado ? "bg-red-500/20 text-red-300" : "text-gray-400 hover:text-white"
-                    }`}
-                  >
-                    Pago
-                  </button>
-                </div>
+                <Etiqueta>Estado del pago</Etiqueta>
+                <Segmentado
+                  opciones={[
+                    { key: "cobrar", label: "Se debe cobrar" },
+                    { key: "pago", label: "Pagado" },
+                  ]}
+                  valor={pagado ? "pago" : "cobrar"}
+                  onCambiar={(v) => setPagado(v === "pago")}
+                />
               </div>
 
-              <p className="text-xs text-gray-500">
-                Firma: <span className="text-gray-300">{usuario.nombre}</span>
+              <p className="text-xs text-subtle">
+                Firma: <span className="text-fg">{usuario.nombre}</span>
               </p>
 
               <div className="flex gap-3 pt-1">
                 <button
                   onClick={onCerrar}
-                  className="flex-1 rounded-xl border border-white/10 px-4 py-3 text-sm font-medium text-white transition hover:bg-white/10"
+                  className="flex-1 rounded-xl border border-line px-4 py-3 text-sm transition hover:bg-bg"
                 >
                   Cancelar
                 </button>
                 <button
                   onClick={handleConfirmar}
-                  className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-3 text-sm font-semibold text-white transition hover:bg-blue-500"
+                  disabled={!puedeConfirmar}
+                  className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-fg px-4 py-3 text-sm font-medium text-bg transition-opacity enabled:hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-30"
                 >
-                  <Check size={16} />
-                  Confirmar
+                  <Check size={16} strokeWidth={2} />
+                  Confirmar reserva
                 </button>
               </div>
             </div>
@@ -589,6 +602,15 @@ function SlotDetailModal({
           onCerrar={() => setMostrarAvisoMotivo(false)}
         />
       )}
+    </div>
+  );
+}
+
+function Dato({ titulo, valor }: { titulo: string; valor: string }) {
+  return (
+    <div className="min-w-0">
+      <p className="text-xs text-subtle">{titulo}</p>
+      <p className="mt-1 truncate text-sm">{valor}</p>
     </div>
   );
 }
@@ -626,7 +648,6 @@ export default function DayGrillModal({
   const handleCambiarUbicacion = (nuevaUbicacion: Ubicacion) => {
     if (nuevaUbicacion === ubicacion) return;
     if (!onCambiarUbicacion) {
-      // Todavía no está conectado el prop en Parrilleros.tsx.
       console.warn(
         "DayGrillModal: falta pasar el prop 'onCambiarUbicacion' desde Parrilleros.tsx para que este botón funcione."
       );
@@ -637,105 +658,62 @@ export default function DayGrillModal({
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-md"
-      onClick={onClose}
-    >
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-overlay p-4" onClick={onClose}>
       <div
         onClick={(e) => e.stopPropagation()}
-        className="max-h-[85vh] w-full max-w-lg overflow-y-auto rounded-3xl border border-white/10 bg-[#171b22]/95 p-6 shadow-2xl backdrop-blur-2xl sm:p-8"
+        className="burbuja-entrar max-h-[88vh] w-full max-w-[560px] overflow-y-auto rounded-3xl border border-line bg-surface p-7 text-fg shadow-lift"
+        style={{ transformOrigin: "center" }}
       >
-        {/* Encabezado: fecha + botón cerrar */}
-        <div className="mb-5 flex items-start justify-between">
+        {/* Encabezado: fecha + precio + cerrar */}
+        <div className="mb-6 flex items-start justify-between gap-4">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-wider text-gray-500">
-              Reserva de parrillero
-            </p>
-            <h2 className="mt-1 text-2xl font-bold capitalize text-white">
+            <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-subtle">Reserva de parrillero</p>
+            <h2 className="mt-1.5 font-display text-4xl leading-none tracking-tight">
               {formatearFechaTitulo(fecha)}
             </h2>
           </div>
-
           <button
             onClick={onClose}
-            className="shrink-0 rounded-full p-2 transition hover:bg-white/10"
+            aria-label="Cerrar"
+            className="rounded-full p-1.5 text-subtle transition hover:bg-bg hover:text-fg"
           >
-            <X className="text-white" size={20} />
+            <X size={18} strokeWidth={1.75} />
           </button>
         </div>
 
-        {/* Precio destacado: mismo lenguaje visual que la card de "Dinero
-            para retirar" en CobrarParrilleros, para que el importe se lea
-            como el dato principal y no como una línea de texto más. */}
-        <div className="mb-6 flex items-center gap-4 rounded-2xl border border-emerald-500/25 bg-emerald-500/[0.07] px-5 py-4">
-          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-400">
-            <CircleDollarSign size={22} />
+        <div className="grid grid-cols-2 gap-4">
+          <div>
+            <Etiqueta>Ubicación</Etiqueta>
+            <Segmentado opciones={UBICACIONES} valor={ubicacion} onCambiar={handleCambiarUbicacion} />
           </div>
           <div>
-            <p className="text-xs font-medium capitalize text-emerald-300/80">
-              Precio · {ubicacion === "interior" ? "Adentro" : "Afuera"}
-            </p>
-            <p className="text-3xl font-bold leading-tight text-white">{formatearImporte(precio)}</p>
+            <Etiqueta>Turno</Etiqueta>
+            <Segmentado opciones={TURNOS} valor={turnoSeleccionado} onCambiar={handleCambiarTurno} />
           </div>
         </div>
 
-        {/* Selector Adentro / Afuera */}
-        <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-500">Ubicación</p>
-        <div className="mb-5 flex rounded-xl border border-white/10 bg-white/5 p-1">
-          {UBICACIONES.map(({ key, label }) => (
-            <button
-              key={key}
-              onClick={() => handleCambiarUbicacion(key)}
-              className={`flex-1 rounded-lg px-5 py-2 text-sm font-medium transition ${
-                ubicacion === key ? "bg-blue-600 text-white" : "text-gray-400 hover:text-white"
-              }`}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-
-        {/* Selector Día / Noche */}
-        <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-500">Turno</p>
-        <div className="mb-6 flex flex-col items-center gap-3">
-          <div className="flex w-full rounded-xl border border-white/10 bg-white/5 p-1">
-            {TURNOS.map(({ key, label, Icon }) => (
-              <button
-                key={key}
-                onClick={() => handleCambiarTurno(key)}
-                className={`flex flex-1 items-center justify-center gap-1.5 rounded-lg px-5 py-2 text-sm font-medium transition ${
-                  turnoSeleccionado === key ? "bg-blue-600 text-white" : "text-gray-400 hover:text-white"
-                }`}
-              >
-                <Icon size={16} />
-                {label}
-              </button>
-            ))}
-          </div>
-
-          <div className="flex items-center gap-2 rounded-full bg-white/5 px-4 py-2 text-base font-medium text-gray-200">
-            <Clock size={16} className="text-gray-400" />
+        <div className="mt-4 flex items-center justify-between rounded-2xl border border-line bg-bg px-4 py-3 text-sm">
+          <span className="flex items-center gap-2 text-muted">
+            <Clock size={15} strokeWidth={1.75} />
             {horario}
-          </div>
+          </span>
+          <span className="font-medium tabular-nums">{formatearImporte(precio)}</span>
         </div>
 
-        <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-gray-500">
-          Elegí un parrillero
-        </p>
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          {([1, 2] as const).map((parrillero) => (
-            <div key={parrillero} className="flex flex-col gap-2">
-              <p className="text-sm font-semibold text-gray-300">Parrillero {parrillero}</p>
+        <div className="mt-6">
+          <Etiqueta>Elegí un parrillero</Etiqueta>
+          <div className="grid grid-cols-2 gap-3">
+            {([1, 2] as const).map((parrillero) => (
               <SlotButton
+                key={`${parrillero}-${turnoSeleccionado}-${ubicacion}`}
+                parrillero={parrillero}
                 reserva={buscarReserva(parrillero, turnoSeleccionado)}
                 seleccionado={parrilleroSeleccionado === parrillero}
                 permiteReservar={permiteReservar}
-                onClick={() =>
-                  setParrilleroSeleccionado((prev) => (prev === parrillero ? null : parrillero))
-                }
+                onClick={() => setParrilleroSeleccionado((prev) => (prev === parrillero ? null : parrillero))}
               />
-            </div>
-          ))}
+            ))}
+          </div>
         </div>
       </div>
 

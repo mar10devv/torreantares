@@ -463,47 +463,76 @@ export async function actualizarFacturaEnDB(facturaId, cambios) {
   await updateDoc(facturaRef, limpiarUndefined(cambios));
 }
 
+// Crea UNA factura a partir de un documento origen (reserva o ingreso) de
+// forma atómica: en la misma transacción se verifica que el origen todavía
+// no esté facturado, se toma el próximo número del contador, se crea la
+// factura y se marca el origen como facturado. Si dos PCs abren Facturas al
+// mismo tiempo, Firestore reintenta la transacción de la segunda, ésta ve
+// "facturada: true" y no hace nada — así no puede haber facturas duplicadas
+// para la misma reserva/ingreso (antes eran 3 pasos sueltos y se podían
+// cruzar; de ahí salieron las facturas repetidas de agosto).
+// Devuelve true si creó la factura.
+async function facturarOrigenAtomico({ coleccionOrigen, origenId, contadorId, coleccionFacturas, armarFactura }) {
+  const origenRef = doc(db, coleccionOrigen, origenId);
+  const contadorRef = doc(db, "contadores", contadorId);
+  const facturaRef = doc(collection(db, coleccionFacturas)); // id nuevo, se escribe dentro de la transacción
+
+  return runTransaction(db, async (transaction) => {
+    const [origenSnap, contadorSnap] = await Promise.all([transaction.get(origenRef), transaction.get(contadorRef)]);
+    if (!origenSnap.exists() || origenSnap.data().facturada) return false;
+
+    const siguiente = (contadorSnap.exists() ? contadorSnap.data().ultimoNumero : 0) + 1;
+    transaction.set(contadorRef, { ultimoNumero: siguiente }, { merge: true });
+    transaction.set(facturaRef, limpiarUndefined(armarFactura(origenSnap.data(), siguiente)));
+    transaction.update(origenRef, { facturada: true });
+    return true;
+  });
+}
+
 // Revisa las reservas de parrillero PAGADAS y NO CANCELADAS que todavía no
 // generaron su factura ("facturada" != true), y crea la factura de las que
 // ya pasaron su fin de uso + 1 hora de margen (ver obtenerFinDeUso en
-// DayGrillModal.tsx). Se llama al abrir Facturas.tsx, antes de traer la
-// lista — así la pantalla siempre muestra el estado más actualizado.
+// DayGrillModal.tsx). Se llama al abrir Facturas.tsx (en segundo plano,
+// sin bloquear la lista). Devuelve cuántas facturas creó.
 export async function generarFacturasPendientes() {
-  const snapshot = await getDocs(collection(db, "parrilleros"));
+  // Solo las pagadas (antes se descargaba la colección entera).
+  const snapshot = await getDocs(query(collection(db, "parrilleros"), where("pagado", "==", true)));
   const ahora = new Date();
 
-  const candidatas = snapshot.docs.filter((d) => {
+  const listas = snapshot.docs.filter((d) => {
     const r = d.data();
-    return r.pagado && !r.cancelada && !r.facturada;
+    if (r.cancelada || r.facturada) return false;
+    const limite = new Date(obtenerFinDeUso(r.fecha, r.turno).getTime() + 60 * 60 * 1000); // +1hr de margen
+    return ahora >= limite;
   });
 
-  for (const d of candidatas) {
-    const r = d.data();
-    const finDeUso = obtenerFinDeUso(r.fecha, r.turno);
-    const limite = new Date(finDeUso.getTime() + 60 * 60 * 1000); // +1hr de margen
-
-    if (ahora < limite) continue; // todavía no pasó el margen, se salta
-
-    const numero = await generarProximoNumeroFacturaEnDB();
-
-    await crearFacturaEnDB({
-      numero: `A${String(numero).padStart(4, "0")}`,
-      titulo: `Fac. Parrillero (${r.fecha})`,
-      fecha: r.fecha,
-      unidad: r.unidad,
-      nombreCliente: r.nombreCliente,
-      emailCliente: r.emailCliente,
-      concepto: `Uso de parrillero ${r.parrillero} - ${r.turno === "noche" ? "Noche" : "Día"}`,
-      importe: r.importe,
-      reservaId: d.id,
-      estado: "nueva",
-      pagado: true,
-      autor: r.autor,
-      fechaCreacion: new Date().toISOString(),
+  let creadas = 0;
+  // Una por una: la numeración tiene que quedar en orden.
+  for (const d of listas) {
+    const creada = await facturarOrigenAtomico({
+      coleccionOrigen: "parrilleros",
+      origenId: d.id,
+      contadorId: "facturas",
+      coleccionFacturas: "facturas",
+      armarFactura: (r, numero) => ({
+        numero: `A${String(numero).padStart(4, "0")}`,
+        titulo: `Fac. Parrillero (${r.fecha})`,
+        fecha: r.fecha,
+        unidad: r.unidad,
+        nombreCliente: r.nombreCliente,
+        emailCliente: r.emailCliente,
+        concepto: `Uso de parrillero ${r.parrillero} - ${r.turno === "noche" ? "Noche" : "Día"}`,
+        importe: r.importe,
+        reservaId: d.id,
+        estado: "nueva",
+        pagado: true,
+        autor: r.autor,
+        fechaCreacion: new Date().toISOString(),
+      }),
     });
-
-    await updateDoc(doc(db, "parrilleros", d.id), { facturada: true });
+    if (creada) creadas++;
   }
+  return creadas;
 }
 
 /* ---------------------------------------------------------- */
@@ -556,43 +585,48 @@ export async function actualizarFacturaIngresoEnDB(facturaId, cambios) {
 // tomaConsumoUte) para que Facturas.tsx lo imprima. Va a la colección
 // separada "facturasIngresos", con su propia numeración ("I0001...").
 export async function generarFacturasPendientesDeIngresos() {
-  const snapshot = await getDocs(collection(db, "ingresos"));
+  // Solo los finalizados (antes se descargaba la colección entera).
+  const snapshot = await getDocs(query(collection(db, "ingresos"), where("finalizado", "==", true)));
 
   const candidatos = snapshot.docs.filter((d) => {
     const i = d.data();
-    return i.finalizado && !i.cancelado && !i.facturada;
+    return !i.cancelado && !i.facturada;
   });
 
+  let creadas = 0;
   for (const d of candidatos) {
-    const i = d.data();
-    const numero = await generarProximoNumeroFacturaIngresoEnDB();
-
-    await crearFacturaIngresoEnDB({
-      numero: `I${String(numero).padStart(4, "0")}`,
-      titulo: `Fac. Ingreso (${i.fechaIngreso})`,
-      fecha: i.fechaIngreso,
-      fechaSalida: i.fechaSalida,
-      unidad: i.apartamento,
-      nombreCliente: i.nombre,
-      emailCliente: i.email,
-      documento: i.documento,
-      telefono: i.telefono,
-      ciudad: i.ciudad,
-      ocupacion: i.ocupacion,
-      auto: i.auto,
-      matricula: i.matricula,
-      tomaConsumoUte: i.tomaConsumoUte,
-      lecturaUteEntrada: i.tomaConsumoUte ? i.lecturaUteEntrada : undefined,
-      lecturaUteSalida: i.tomaConsumoUte ? i.lecturaUteSalida : undefined,
-      concepto: "Consumo de UTE",
-      importe: i.tomaConsumoUte ? (i.importeUte ?? 0) : 0,
-      ingresoId: d.id,
-      estado: "nueva",
-      pagado: false,
-      autor: i.autor,
-      fechaCreacion: new Date().toISOString(),
+    const creada = await facturarOrigenAtomico({
+      coleccionOrigen: "ingresos",
+      origenId: d.id,
+      contadorId: "facturasIngresos",
+      coleccionFacturas: "facturasIngresos",
+      armarFactura: (i, numero) => ({
+        numero: `I${String(numero).padStart(4, "0")}`,
+        titulo: `Fac. Ingreso (${i.fechaIngreso})`,
+        fecha: i.fechaIngreso,
+        fechaSalida: i.fechaSalida,
+        unidad: i.apartamento,
+        nombreCliente: i.nombre,
+        emailCliente: i.email,
+        documento: i.documento,
+        telefono: i.telefono,
+        ciudad: i.ciudad,
+        ocupacion: i.ocupacion,
+        auto: i.auto,
+        matricula: i.matricula,
+        tomaConsumoUte: i.tomaConsumoUte,
+        lecturaUteEntrada: i.tomaConsumoUte ? i.lecturaUteEntrada : undefined,
+        lecturaUteSalida: i.tomaConsumoUte ? i.lecturaUteSalida : undefined,
+        concepto: "Consumo de UTE",
+        importe: i.tomaConsumoUte ? (i.importeUte ?? 0) : 0,
+        ingresoId: d.id,
+        estado: "nueva",
+        pagado: false,
+        autor: i.autor,
+        fechaCreacion: new Date().toISOString(),
+      }),
     });
-
-    await updateDoc(doc(db, "ingresos", d.id), { facturada: true });
+    if (creada) creadas++;
   }
+  return creadas;
 }

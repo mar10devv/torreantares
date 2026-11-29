@@ -162,23 +162,23 @@ export function buscarConflictoDeFechas(
 function ErrorIngresoModal({ mensaje, onClose }: { mensaje: string; onClose: () => void }) {
   return (
     <div
-      className="fixed inset-0 z-[70] flex items-center justify-center bg-black/70 p-4 backdrop-blur-md"
+      className="fixed inset-0 z-[70] flex items-center justify-center bg-overlay p-4 "
       onClick={onClose}
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-md rounded-3xl border border-amber-500/30 bg-[#171b22]/95 p-6 shadow-2xl backdrop-blur-2xl sm:p-8"
+        className="w-full max-w-md rounded-3xl border border-warn-line bg-surface p-6 shadow-lift sm:p-8"
       >
-        <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-500/15 text-amber-400">
+        <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-warn-soft text-warn">
           <AlertTriangle size={22} />
         </div>
 
-        <h2 className="mt-4 text-lg font-bold text-white">No se pudo registrar el ingreso</h2>
-        <p className="mt-2 text-sm text-gray-300">{mensaje}</p>
+        <h2 className="mt-4 text-base font-medium tracking-tight text-fg">No se pudo registrar el ingreso</h2>
+        <p className="mt-2 text-sm text-fg">{mensaje}</p>
 
         <button
           onClick={onClose}
-          className="mt-5 w-full rounded-lg bg-blue-600 px-3 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-500"
+          className="mt-5 w-full rounded-xl bg-fg px-3 py-2.5 text-sm font-medium text-bg transition hover:opacity-90"
         >
           Entendido
         </button>
@@ -189,10 +189,12 @@ function ErrorIngresoModal({ mensaje, onClose }: { mensaje: string; onClose: () 
 
 function IngresoCard({
   ingreso,
+  orden,
   onFinalizar,
   onCompletarUte,
 }: {
   ingreso: Ingreso;
+  orden: number;
   onFinalizar: (ingreso: Ingreso) => void;
   onCompletarUte: (ingreso: Ingreso) => void;
 }) {
@@ -204,136 +206,144 @@ function IngresoCard({
   // strings), y quedaría con el badge ámbar de "venció" apenas se creara.
   const vencido = !ingreso.cancelado && !ingreso.finalizado && !!ingreso.fechaSalida && ingreso.fechaSalida < hoyISO();
 
+  const estado = ingreso.cancelado
+    ? { texto: "Canceló", clase: "bg-err-soft text-err", punto: "bg-err-solid" }
+    : ingreso.finalizado
+    ? { texto: "Finalizado", clase: "bg-line text-muted", punto: "bg-subtle" }
+    : vencido
+    ? { texto: "Venció · validar", clase: "bg-warn-soft text-warn", punto: "bg-warn-solid" }
+    : { texto: "Activo", clase: "bg-ok-soft text-ok", punto: "bg-ok-solid" };
+
   return (
     <div
-      className={`flex flex-col gap-3 rounded-2xl border p-5 ${
-        ingreso.cancelado
-          ? "border-red-500/20 bg-red-500/[0.03]"
-          : ingreso.finalizado
-          ? "border-white/10 bg-white/[0.03]"
-          : vencido
-          ? "border-amber-500/40 bg-amber-500/[0.06]"
-          : "border-emerald-500/25 bg-emerald-500/[0.05]"
-      }`}
+      className={`aparecer flex flex-col gap-4 rounded-3xl border bg-surface p-5 shadow-soft ${
+        vencido ? "border-warn-line" : "border-line"
+      } ${ingreso.finalizado ? "opacity-80" : ""}`}
+      style={{ "--delay": `${Math.min(orden * 40, 400)}ms` } as React.CSSProperties}
     >
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <p className="text-lg font-bold text-white">{ingreso.nombre}</p>
-          <p className="text-xs text-gray-400">
-            Depto <span className="text-gray-200">{ingreso.apartamento}</span> ·{" "}
-            {OCUPACION_LABEL[ingreso.ocupacion]}
+      {/* Cabecera: depto grande + nombre + estado */}
+      <div className="flex items-start gap-4">
+        <div className="flex h-14 w-14 shrink-0 flex-col items-center justify-center rounded-2xl border border-line bg-bg">
+          <span className="text-[9.5px] uppercase tracking-[0.12em] text-subtle">Depto</span>
+          <span className="font-display text-2xl leading-none tabular-nums">{ingreso.apartamento}</span>
+        </div>
+
+        <div className="min-w-0 flex-1">
+          <div className="flex items-start justify-between gap-3">
+            <p className="truncate text-[17px] font-medium tracking-tight">{ingreso.nombre}</p>
+            <span
+              className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 text-[11.5px] font-medium ${estado.clase}`}
+            >
+              <span className={`h-1.5 w-1.5 rounded-full ${estado.punto}`} />
+              {estado.texto}
+            </span>
+          </div>
+          <p className="mt-0.5 text-[13px] text-muted">
+            {OCUPACION_LABEL[ingreso.ocupacion]} · {formatearFecha(ingreso.fechaIngreso)}
+            {ingreso.fechaSalida ? ` → ${formatearFecha(ingreso.fechaSalida)}` : " · sin salida fija"}
           </p>
         </div>
-        {ingreso.cancelado ? (
-          <span className="whitespace-nowrap rounded-full bg-red-500/15 px-3 py-1 text-xs font-medium text-red-400">
-            Canceló
-          </span>
-        ) : ingreso.finalizado ? (
-          <span className="whitespace-nowrap rounded-full bg-white/10 px-3 py-1 text-xs font-medium text-gray-300">
-            Finalizado
-          </span>
-        ) : vencido ? (
-          <span className="flex items-center gap-1.5 whitespace-nowrap rounded-full bg-amber-500/15 px-3 py-1 text-xs font-medium text-amber-400">
-            <AlertTriangle size={12} />
-            Venció · validar
-          </span>
-        ) : (
-          <span className="whitespace-nowrap rounded-full bg-emerald-500/15 px-3 py-1 text-xs font-medium text-emerald-400">
-            Activo
-          </span>
-        )}
       </div>
 
-      <div className="flex flex-wrap gap-x-5 gap-y-1.5 text-xs text-gray-400">
-        <span>
-          {formatearFecha(ingreso.fechaIngreso)}
-          {ingreso.fechaSalida ? ` → ${formatearFecha(ingreso.fechaSalida)}` : " · sin fecha de salida fija"}
-        </span>
-        {ingreso.telefono && (
-          <span className="flex items-center gap-1">
-            <Phone size={12} /> {ingreso.telefono}
-          </span>
-        )}
-        {ingreso.email && (
-          <span className="flex items-center gap-1">
-            <Mail size={12} /> {ingreso.email}
-          </span>
-        )}
-        {ingreso.ciudad && (
-          <span className="flex items-center gap-1">
-            <MapPin size={12} /> {ingreso.ciudad}
-          </span>
-        )}
-        {ingreso.auto && (
-          <span className="flex items-center gap-1">
-            <Car size={12} /> {ingreso.auto} {ingreso.matricula && `· ${ingreso.matricula}`}
-          </span>
-        )}
-      </div>
+      {/* Datos de contacto */}
+      {(ingreso.telefono || ingreso.email || ingreso.ciudad || ingreso.auto) && (
+        <div className="flex flex-wrap gap-x-5 gap-y-1.5 text-[13px] text-muted">
+          {ingreso.telefono && (
+            <span className="flex items-center gap-1.5">
+              <Phone size={13} strokeWidth={1.75} className="text-subtle" /> {ingreso.telefono}
+            </span>
+          )}
+          {ingreso.email && (
+            <span className="flex items-center gap-1.5">
+              <Mail size={13} strokeWidth={1.75} className="text-subtle" /> {ingreso.email}
+            </span>
+          )}
+          {ingreso.ciudad && (
+            <span className="flex items-center gap-1.5">
+              <MapPin size={13} strokeWidth={1.75} className="text-subtle" /> {ingreso.ciudad}
+            </span>
+          )}
+          {ingreso.auto && (
+            <span className="flex items-center gap-1.5">
+              <Car size={13} strokeWidth={1.75} className="text-subtle" /> {ingreso.auto}
+              {ingreso.matricula && ` · ${ingreso.matricula}`}
+            </span>
+          )}
+        </div>
+      )}
 
       {vencido && (
-        <div className="flex items-center gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-300">
-          <AlertTriangle size={14} className="shrink-0" />
+        <div className="flex items-start gap-2 rounded-xl bg-warn-soft px-3.5 py-2.5 text-[13px] leading-snug text-warn">
+          <AlertTriangle size={15} strokeWidth={1.75} className="mt-px shrink-0" />
           La fecha de salida ya pasó y la estadía sigue activa. Mientras no se finalice, el depto{" "}
           {ingreso.apartamento} sigue bloqueado para un ingreso nuevo.
         </div>
       )}
 
       {ingreso.cancelado ? (
-        <div className="rounded-lg border border-red-500/20 bg-red-500/5 px-3 py-2 text-xs text-red-300">
+        <div className="rounded-xl bg-err-soft px-3.5 py-2.5 text-[13px] text-err">
           Motivo: {ingreso.motivoCancelacion}
         </div>
       ) : !ingreso.tomaConsumoUte ? (
-        <div className="rounded-lg border border-white/10 bg-white/[0.03] px-3 py-2 text-xs text-gray-500">
-          No se cobra luz en esta estadía
+        <div className="flex items-center gap-2 rounded-xl bg-bg px-3.5 py-2.5 text-[13px] text-subtle">
+          <Zap size={14} strokeWidth={1.75} /> No se cobra luz en esta estadía
         </div>
       ) : (
-        <div className="flex items-center justify-between rounded-lg border border-white/10 bg-white/[0.03] px-3 py-2 text-xs text-gray-400">
-          <span className="flex items-center gap-1.5">
-            <Zap size={13} />
+        <div className="flex items-center justify-between rounded-xl bg-bg px-3.5 py-2.5 text-[13px] text-muted">
+          <span className="flex items-center gap-2">
+            <Zap size={14} strokeWidth={1.75} />
             {ingreso.lecturaUteEntrada !== undefined ? (
               <>
-                UTE entrada: <span className="text-gray-200">{ingreso.lecturaUteEntrada}</span>
+                UTE entrada <span className="font-medium tabular-nums text-fg">{ingreso.lecturaUteEntrada}</span>
                 {ingreso.finalizado && ingreso.lecturaUteSalida !== undefined && (
                   <>
-                    {" "}
-                    · salida: <span className="text-gray-200">{ingreso.lecturaUteSalida}</span>
+                    · salida <span className="font-medium tabular-nums text-fg">{ingreso.lecturaUteSalida}</span>
                   </>
                 )}
               </>
             ) : (
-              <span className="text-amber-400">Falta cargar la lectura de entrada</span>
+              <span className="text-warn">Falta cargar la lectura de entrada</span>
             )}
           </span>
           {ingreso.finalizado && ingreso.importeUte !== undefined && (
-            <span className="font-semibold text-gray-200">{formatearImporte(ingreso.importeUte)}</span>
+            <span className="font-medium tabular-nums text-fg">{formatearImporte(ingreso.importeUte)}</span>
           )}
         </div>
       )}
 
-      <p className="text-[11px] text-gray-500">
-        Registrado por {ingreso.autor} · {new Date(ingreso.fechaCreacion).toLocaleString("es-UY")}
-      </p>
+      {/* Pie: firma + acciones */}
+      <div className="flex items-center justify-between gap-3 border-t border-line pt-4">
+        <p className="text-[12px] text-subtle">
+          Registrado por <span className="text-muted">{ingreso.autor}</span> ·{" "}
+          {new Date(ingreso.fechaCreacion).toLocaleString("es-UY", {
+            day: "2-digit",
+            month: "2-digit",
+            hour: "2-digit",
+            minute: "2-digit",
+          })}
+        </p>
 
-      {!ingreso.cancelado && faltaLecturaEntrada && !ingreso.finalizado && (
-        <button
-          onClick={() => onCompletarUte(ingreso)}
-          className="w-full rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-sm font-semibold text-amber-300 transition hover:bg-amber-500/20"
-        >
-          Cargar lectura de entrada
-        </button>
-      )}
-
-      {!ingreso.finalizado && (
-        <button
-          onClick={() => onFinalizar(ingreso)}
-          className={`mt-1 w-full rounded-lg px-3 py-2 text-sm font-semibold text-white transition ${
-            vencido ? "bg-amber-600 hover:bg-amber-500" : "bg-blue-600 hover:bg-blue-500"
-          }`}
-        >
-          Finalizar estadía
-        </button>
-      )}
+        {!ingreso.finalizado && (
+          <div className="flex shrink-0 gap-2">
+            {!ingreso.cancelado && faltaLecturaEntrada && (
+              <button
+                onClick={() => onCompletarUte(ingreso)}
+                className="rounded-full border border-warn-line px-4 py-2 text-[13px] font-medium text-warn transition hover:bg-warn-soft"
+              >
+                Cargar lectura UTE
+              </button>
+            )}
+            <button
+              onClick={() => onFinalizar(ingreso)}
+              className={`rounded-full px-4 py-2 text-[13px] font-medium transition-opacity hover:opacity-90 ${
+                vencido ? "bg-warn-solid text-white" : "bg-fg text-bg"
+              }`}
+            >
+              Finalizar estadía
+            </button>
+          </div>
+        )}
+      </div>
     </div>
   );
 }
@@ -381,6 +391,7 @@ export default function Ingresos({ usuario, onVolver, onListo }: IngresosProps) 
     .sort((a, b) => (b.fechaFinalizacion ?? "").localeCompare(a.fechaFinalizacion ?? ""));
 
   const listaVisible = tab === "activos" ? activos : finalizados;
+  const vencidosCount = activos.filter((i) => !i.cancelado && !!i.fechaSalida && i.fechaSalida < hoyISO()).length;
 
   const handleAbrirNuevo = () => {
     setModalNuevoAbierto(true);
@@ -625,68 +636,97 @@ export default function Ingresos({ usuario, onVolver, onListo }: IngresosProps) 
   };
 
   return (
-    <main className="flex min-h-screen flex-col items-center bg-[#0d1117] px-4 py-12 text-white sm:px-6 sm:py-16">
-      <div className="mb-8 flex w-full max-w-3xl items-center justify-between">
-        <button
-          onClick={onVolver}
-          className="flex items-center gap-2 rounded-xl border border-white/10 px-4 py-2.5 text-sm text-white transition hover:bg-white/10"
-        >
-          <ArrowLeft size={18} />
-          Volver
-        </button>
-
-        <h1 className="text-2xl font-bold sm:text-3xl">Ingresos</h1>
-
-        <button
-          onClick={handleAbrirNuevo}
-          className="flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-500"
-        >
-          <Plus size={18} />
-          Nuevo ingreso
-        </button>
-      </div>
-
-      {error && <p className="mb-4 w-full max-w-3xl text-sm text-red-400">{error}</p>}
-
-      <div className="mb-6 flex rounded-xl border border-white/10 bg-white/5 p-1">
-        <button
-          onClick={() => setTab("activos")}
-          className={`rounded-lg px-5 py-2 text-sm font-medium transition ${
-            tab === "activos" ? "bg-blue-600 text-white" : "text-gray-400 hover:text-white"
-          }`}
-        >
-          Activos ({activos.length})
-        </button>
-        <button
-          onClick={() => setTab("finalizados")}
-          className={`rounded-lg px-5 py-2 text-sm font-medium transition ${
-            tab === "finalizados" ? "bg-blue-600 text-white" : "text-gray-400 hover:text-white"
-          }`}
-        >
-          Finalizados ({finalizados.length})
-        </button>
-      </div>
-
-      <div className="flex w-full max-w-3xl flex-col gap-4">
-        {cargandoIngresos ? (
-          <p className="text-center text-gray-400">Cargando ingresos…</p>
-        ) : listaVisible.length === 0 ? (
-          <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-white/10 py-16 text-center text-gray-500">
-            <User size={28} />
-            <p className="text-sm">
-              {tab === "activos" ? "No hay inquilinos activos por ahora." : "Todavía no hay ingresos finalizados."}
-            </p>
+    <main className="flex min-h-screen flex-col items-center bg-bg px-6 pb-24 pt-12 text-fg">
+      <div className="w-full max-w-3xl">
+        {/* Encabezado */}
+        <header className="aparecer flex items-end justify-between gap-4">
+          <div>
+            <button
+              onClick={onVolver}
+              className="mb-3 flex items-center gap-1.5 text-[13px] text-muted transition hover:text-fg"
+            >
+              <ArrowLeft size={14} strokeWidth={1.75} />
+              Inicio
+            </button>
+            <h1 className="font-display text-5xl leading-none tracking-tight">Ingresos</h1>
+            <p className="mt-2 text-sm text-muted">Estadías de inquilinos, invitados y propietarios.</p>
           </div>
-        ) : (
-          listaVisible.map((ingreso) => (
-            <IngresoCard
-              key={ingreso.id}
-              ingreso={ingreso}
-              onFinalizar={handleAbrirFinalizar}
-              onCompletarUte={handleAbrirCompletarUte}
-            />
-          ))
-        )}
+
+          <button
+            onClick={handleAbrirNuevo}
+            className="flex items-center gap-2 rounded-full bg-fg py-2.5 pl-4 pr-5 text-sm font-medium text-bg shadow-soft transition-[opacity,transform] hover:-translate-y-px hover:opacity-90"
+          >
+            <Plus size={16} strokeWidth={2} />
+            Nuevo ingreso
+          </button>
+        </header>
+
+        {error && <p className="mt-6 text-sm text-danger">{error}</p>}
+
+        {/* Pestañas */}
+        <div
+          className="aparecer mt-8 flex items-center justify-between"
+          style={{ "--delay": "60ms" } as React.CSSProperties}
+        >
+          <div className="flex h-11 items-center rounded-full border border-line bg-surface p-1 shadow-soft">
+            {(
+              [
+                ["activos", "Activos", activos.length],
+                ["finalizados", "Finalizados", finalizados.length],
+              ] as const
+            ).map(([clave, texto, cantidad]) => (
+              <button
+                key={clave}
+                onClick={() => setTab(clave)}
+                className={`flex h-9 items-center gap-2 rounded-full px-4 text-sm transition ${
+                  tab === clave ? "bg-fg font-medium text-bg" : "text-muted hover:text-fg"
+                }`}
+              >
+                {texto}
+                <span
+                  className={`min-w-5 rounded-full px-1.5 text-center text-[11px] tabular-nums ${
+                    tab === clave ? "bg-[rgba(127,127,127,0.25)]" : "bg-bg text-subtle"
+                  }`}
+                >
+                  {cantidad}
+                </span>
+              </button>
+            ))}
+          </div>
+
+          {tab === "activos" && vencidosCount > 0 && (
+            <span className="flex items-center gap-1.5 rounded-full bg-warn-soft px-3 py-1.5 text-xs font-medium text-warn">
+              <AlertTriangle size={13} strokeWidth={1.75} />
+              {vencidosCount} para validar
+            </span>
+          )}
+        </div>
+
+        {/* Lista */}
+        <div className="mt-6 flex flex-col gap-4">
+          {cargandoIngresos ? (
+            [0, 1, 2].map((i) => <div key={i} className="h-44 animate-pulse rounded-3xl bg-line" />)
+          ) : listaVisible.length === 0 ? (
+            <div className="aparecer flex flex-col items-center py-20 text-center">
+              <div className="flex h-14 w-14 items-center justify-center rounded-full border border-line bg-surface text-subtle shadow-soft">
+                <User size={22} strokeWidth={1.5} />
+              </div>
+              <p className="mt-4 text-sm text-muted">
+                {tab === "activos" ? "No hay estadías activas por ahora." : "Todavía no hay ingresos finalizados."}
+              </p>
+            </div>
+          ) : (
+            listaVisible.map((ingreso, i) => (
+              <IngresoCard
+                key={ingreso.id}
+                ingreso={ingreso}
+                orden={i}
+                onFinalizar={handleAbrirFinalizar}
+                onCompletarUte={handleAbrirCompletarUte}
+              />
+            ))
+          )}
+        </div>
       </div>
 
       <NewIngresoModal
@@ -704,10 +744,7 @@ export default function Ingresos({ usuario, onVolver, onListo }: IngresosProps) 
         onCancelar={handleCancelarIngreso}
       />
 
-      <CocheraAvisoModal
-        ingreso={ingresoParaAvisoCochera}
-        onClose={handleCerrarAvisoCochera}
-      />
+      <CocheraAvisoModal ingreso={ingresoParaAvisoCochera} onClose={handleCerrarAvisoCochera} />
 
       <CompletarLecturaUteModal
         ingreso={ingresoParaCompletarUte}
@@ -715,9 +752,7 @@ export default function Ingresos({ usuario, onVolver, onListo }: IngresosProps) 
         onCompletar={handleCompletarLecturaUte}
       />
 
-      {errorCreacion && (
-        <ErrorIngresoModal mensaje={errorCreacion} onClose={() => setErrorCreacion(null)} />
-      )}
+      {errorCreacion && <ErrorIngresoModal mensaje={errorCreacion} onClose={() => setErrorCreacion(null)} />}
     </main>
   );
 }

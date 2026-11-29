@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { ArrowLeft, Search, Zap, TriangleAlert } from "lucide-react";
+import { ArrowLeft, Search, Zap, TriangleAlert, X } from "lucide-react";
 
 interface Usuario {
   nombre: string;
@@ -285,106 +285,122 @@ export default function Ute({ onVolver, onListo }: UteProps) {
   const torre = registro ? calcularTorrePorApartamento(registro.apartamento) : null;
 
   return (
-    <main className="flex min-h-screen flex-col items-center bg-[#0d1117] px-4 py-12 text-white sm:px-6 sm:py-16">
-      <div className="mb-10 flex w-full max-w-xl items-center justify-between">
-        <button
-          onClick={onVolver}
-          className="flex items-center gap-2 rounded-xl border border-white/10 px-4 py-2.5 text-sm text-white transition hover:bg-white/10"
+    <main className="flex min-h-screen flex-col items-center bg-bg px-6 pb-24 pt-12 text-fg">
+      <div className="w-full max-w-3xl">
+        {/* Encabezado */}
+        <header className="aparecer">
+          <button
+            onClick={onVolver}
+            className="mb-3 flex items-center gap-1.5 text-[13px] text-muted transition hover:text-fg"
+          >
+            <ArrowLeft size={14} strokeWidth={1.75} />
+            Inicio
+          </button>
+          <h1 className="font-display text-5xl leading-none tracking-tight">UTE</h1>
+          <p className="mt-2 text-sm text-muted">Encontrá el contador de luz de un depto y en qué torre está.</p>
+        </header>
+
+        {/* Buscador grande */}
+        <div
+          className="aparecer mt-8 flex h-14 items-center gap-3 rounded-full border border-line bg-surface pl-5 pr-2 shadow-soft transition focus-within:border-line-strong"
+          style={{ "--delay": "60ms" } as React.CSSProperties}
         >
-          <ArrowLeft size={18} />
-          Volver
-        </button>
-
-        <h1 className="text-2xl font-bold sm:text-3xl">UTE</h1>
-
-        <div className="w-[92px] sm:w-[104px]" />
-      </div>
-
-      <div className="w-full max-w-xl">
-        <div className="relative">
-          <Search size={18} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-gray-500" />
+          <Search size={18} strokeWidth={1.75} className="shrink-0 text-subtle" />
           <input
             autoFocus
             type="text"
             inputMode="numeric"
             value={busqueda}
             onChange={(e) => setBusqueda(e.target.value)}
-            placeholder="Buscar contador por número de apartamento… ej: 914"
-            className="w-full rounded-2xl border border-white/10 bg-white/5 py-4 pl-12 pr-4 text-base text-white outline-none transition placeholder:text-gray-500 focus:outline-2 focus:outline-blue-500"
+            placeholder="Número de apartamento… ej: 914"
+            className="min-w-0 flex-1 bg-transparent text-base text-fg outline-none placeholder:text-subtle"
           />
+          {busqueda && (
+            <button
+              onClick={() => setBusqueda("")}
+              aria-label="Limpiar búsqueda"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-subtle transition hover:bg-bg hover:text-fg"
+            >
+              <X size={16} strokeWidth={1.75} />
+            </button>
+          )}
         </div>
 
+        {!buscoAlgo && (
+          <div className="aparecer mt-16 flex flex-col items-center text-center" style={{ "--delay": "120ms" } as React.CSSProperties}>
+            <div
+              className="flex h-14 w-14 items-center justify-center rounded-full"
+              style={{ backgroundColor: "rgba(209, 154, 18, 0.13)", color: "#d19a12" }}
+            >
+              <Zap size={22} strokeWidth={1.75} />
+            </div>
+            <p className="mt-4 text-sm text-muted">Escribí el número de apartamento para ver su contador.</p>
+          </div>
+        )}
+
         {buscoAlgo && (
-          <div className="mt-6">
+          <div key={registro?.apartamento ?? "sin"} className="burbuja-entrar mt-5" style={{ transformOrigin: "top center" }}>
             {!registro ? (
-              <div className="flex items-start gap-4 rounded-2xl border border-amber-400/30 bg-amber-500/10 p-5">
-                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-amber-400/20 text-amber-300">
-                  <TriangleAlert size={22} />
-                </div>
-                <div>
-                  <p className="text-base font-semibold text-white">Apartamento no encontrado</p>
-                  <p className="mt-1 text-sm text-slate-100/80">
-                    No hay datos cargados de UTE para ese número de apartamento.
-                  </p>
-                </div>
-              </div>
+              <Aviso titulo="Apartamento no encontrado" texto="No hay datos cargados de UTE para ese número de apartamento." />
             ) : !registro.recibo ? (
-              <div className="flex items-start gap-4 rounded-2xl border border-amber-400/30 bg-amber-500/10 p-5">
-                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-amber-400/20 text-amber-300">
-                  <TriangleAlert size={22} />
-                </div>
-                <div>
-                  <p className="text-base font-semibold text-white">Sin contador asignado</p>
-                  <p className="mt-1 text-sm text-slate-100/80">{MENSAJE_SIN_CONTADOR}</p>
-                </div>
-              </div>
+              <Aviso
+                etiqueta={`Depto ${registro.apartamento}`}
+                titulo="Sin contador asignado"
+                texto={MENSAJE_SIN_CONTADOR}
+              />
             ) : torre ? (
-              <div className="flex items-start gap-4 rounded-2xl border border-emerald-400/30 bg-emerald-500/10 p-5">
-                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-emerald-400/20 text-emerald-300">
-                  <Zap size={22} />
-                </div>
-                <div className="min-w-0">
-                  <p className="text-[11px] font-semibold uppercase tracking-wider text-emerald-300/80">
-                    Depto {registro.apartamento}
-                  </p>
-                  <p className="mt-1.5 text-2xl font-bold leading-tight text-white">
-                    {torre}
-                  </p>
-                  <div className="mt-3 inline-flex items-center gap-2 rounded-lg bg-black/30 px-3 py-1.5">
-                    <span className="text-[11px] uppercase tracking-wide text-slate-100/60">
-                      N.º de contador
-                    </span>
-                    <span className="font-mono text-base font-semibold text-emerald-300">
+              <div className="rounded-3xl border border-line bg-surface p-6 shadow-soft">
+                <div className="flex items-center justify-between gap-6">
+                  <div className="flex items-center gap-4">
+                    <div
+                      className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl"
+                      style={{ backgroundColor: "rgba(209, 154, 18, 0.13)", color: "#d19a12" }}
+                    >
+                      <Zap size={22} strokeWidth={1.75} />
+                    </div>
+                    <div>
+                      <p className="text-sm text-muted">Depto {registro.apartamento} · el contador está en</p>
+                      <p className="mt-0.5 font-display text-4xl leading-none tracking-tight">{torre}</p>
+                    </div>
+                  </div>
+                  <div className="text-right">
+                    <p className="text-[11px] uppercase tracking-[0.12em] text-subtle">N.º de contador</p>
+                    <p className="mt-1 inline-block rounded-lg border border-line-strong bg-bg px-3 py-1 font-mono text-2xl font-semibold tracking-wider tabular-nums">
                       {registro.recibo}
-                    </span>
+                    </p>
                   </div>
                 </div>
+                {registro.recibo !== registro.apartamento && (
+                  <p className="mt-4 rounded-xl bg-bg px-4 py-2.5 text-[13px] text-muted">
+                    Ojo: el número del contador ({registro.recibo}) no coincide con el del depto ({registro.apartamento}).
+                  </p>
+                )}
               </div>
             ) : (
-              <div className="flex items-start gap-4 rounded-2xl border border-amber-400/30 bg-amber-500/10 p-5">
-                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-amber-400/20 text-amber-300">
-                  <TriangleAlert size={22} />
-                </div>
-                <div>
-                  <p className="text-[11px] font-semibold uppercase tracking-wider text-amber-300/80">
-                    Depto {registro.apartamento}
-                  </p>
-                  <div className="mt-1.5 inline-flex items-center gap-2 rounded-lg bg-black/30 px-3 py-1.5">
-                    <span className="text-[11px] uppercase tracking-wide text-slate-100/60">
-                      N.º de contador
-                    </span>
-                    <span className="font-mono text-base font-semibold text-amber-300">
-                      {registro.recibo}
-                    </span>
-                  </div>
-                  <p className="mt-3 text-base font-semibold text-white">Torre sin determinar</p>
-                  <p className="mt-1 text-sm text-slate-100/80">{MENSAJE_TORRE_NO_DETERMINADA}</p>
-                </div>
-              </div>
+              <Aviso
+                etiqueta={`Depto ${registro.apartamento} · contador ${registro.recibo}`}
+                titulo="Torre sin determinar"
+                texto={MENSAJE_TORRE_NO_DETERMINADA}
+              />
             )}
           </div>
         )}
       </div>
     </main>
+  );
+}
+
+function Aviso({ etiqueta, titulo, texto }: { etiqueta?: string; titulo: string; texto: string }) {
+  return (
+    <div className="flex items-start gap-4 rounded-3xl border border-warn-line bg-surface p-6 shadow-soft">
+      <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-warn-soft text-warn">
+        <TriangleAlert size={22} strokeWidth={1.75} />
+      </div>
+      <div>
+        {etiqueta && <p className="text-[12px] text-subtle">{etiqueta}</p>}
+        <p className="text-[15px] font-medium">{titulo}</p>
+        <p className="mt-1 text-sm leading-relaxed text-muted">{texto}</p>
+      </div>
+    </div>
   );
 }

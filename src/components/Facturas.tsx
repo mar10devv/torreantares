@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from "react";
-import { ArrowLeft, Receipt, Download, X, Loader2 } from "lucide-react";
+import { ArrowLeft, Receipt, Download, X, Loader2, ChevronLeft, ChevronRight } from "lucide-react";
 import logo from "../assets/logo.png";
 import { OCUPACION_LABEL, type Ocupacion } from "./Ingresos";
 import {
@@ -376,16 +376,16 @@ function FacturaModal({
 
   return (
     <div
-      className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 p-4 backdrop-blur-md"
+      className="fixed inset-0 z-[60] flex items-center justify-center bg-overlay p-4 "
       onClick={onClose}
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-3xl border border-white/10 bg-[#171b22] shadow-2xl"
+        className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-3xl border border-line bg-surface shadow-lift"
       >
-        <div className="flex items-center justify-between border-b border-white/10 px-5 py-4">
-          <p className="font-semibold text-white">{titulo}</p>
-          <button onClick={onClose} className="rounded-full p-1.5 text-gray-400 transition hover:bg-white/10 hover:text-white">
+        <div className="flex items-center justify-between border-b border-line px-5 py-4">
+          <p className="font-semibold text-fg">{titulo}</p>
+          <button onClick={onClose} className="rounded-full p-1.5 text-muted transition hover:bg-bg hover:text-fg">
             <X size={18} />
           </button>
         </div>
@@ -396,11 +396,11 @@ function FacturaModal({
           </div>
         </div>
 
-        <div className="border-t border-white/10 p-4">
+        <div className="border-t border-line p-4">
           <button
             onClick={handleDescargar}
             disabled={descargando}
-            className="flex w-full items-center justify-center gap-2 rounded-lg bg-blue-600 px-3 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-500 disabled:opacity-60"
+            className="flex w-full items-center justify-center gap-2 rounded-xl bg-fg px-3 py-2.5 text-sm font-medium text-bg transition hover:opacity-90 disabled:opacity-60"
           >
             {descargando ? <Loader2 size={16} className="animate-spin" /> : <Download size={16} />}
             {descargando ? "Generando PDF…" : "Descargar PDF"}
@@ -415,12 +415,34 @@ function FacturaModal({
 /* Vista principal                                               */
 /* ---------------------------------------------------------- */
 
+const MESES = [
+  "Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio",
+  "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre",
+];
+
+// Mes al que pertenece una factura: el de su fecha (la del servicio:
+// día del parrillero, fecha de ingreso…), o el de creación si no tiene.
+function mesDeFactura(f: { fecha?: string; fechaCreacion?: string }) {
+  const base = f.fecha || f.fechaCreacion || "";
+  const [anio, mes] = base.slice(0, 10).split("-").map(Number);
+  return { anio, mes: mes - 1 };
+}
+
+// Mes que se estaba mirando, para que al volver a Facturas siga en el mismo.
+let mesRecordado: { anio: number; mes: number } | null = null;
+
+// Última lista cargada, guardada en memoria mientras la app está abierta.
+// Al volver a entrar a Facturas se muestra al instante y se actualiza
+// por detrás (antes la pantalla arrancaba vacía y esperaba todo de nuevo).
+let cacheFacturas: { generales: Factura[]; ingresos: FacturaIngreso[] } | null = null;
+
 export default function Facturas({ usuario, onVolver, onListo }: FacturasProps) {
   const [tab, setTab] = useState<"general" | "ingresos">("general");
 
-  const [facturas, setFacturas] = useState<Factura[]>([]);
-  const [facturasIngresos, setFacturasIngresos] = useState<FacturaIngreso[]>([]);
-  const [cargando, setCargando] = useState(true);
+  const [facturas, setFacturas] = useState<Factura[]>(() => cacheFacturas?.generales ?? []);
+  const [facturasIngresos, setFacturasIngresos] = useState<FacturaIngreso[]>(() => cacheFacturas?.ingresos ?? []);
+  const [cargando, setCargando] = useState(() => cacheFacturas === null);
+  const [actualizando, setActualizando] = useState(true);
   const [error, setError] = useState("");
 
   const [facturaAbierta, setFacturaAbierta] = useState<Factura | null>(null);
@@ -435,6 +457,10 @@ export default function Facturas({ usuario, onVolver, onListo }: FacturasProps) 
       ]);
       setFacturas(datosGenerales as unknown as Factura[]);
       setFacturasIngresos(datosIngresos as unknown as FacturaIngreso[]);
+      cacheFacturas = {
+        generales: datosGenerales as unknown as Factura[],
+        ingresos: datosIngresos as unknown as FacturaIngreso[],
+      };
     } catch (err) {
       console.error("Error al cargar facturas desde Firestore:", err);
       setError("No se pudieron cargar las facturas. Revisá tu conexión.");
@@ -444,24 +470,34 @@ export default function Facturas({ usuario, onVolver, onListo }: FacturasProps) 
   };
 
   useEffect(() => {
+    // La lista se pide YA, en paralelo con la generación de facturas
+    // pendientes (antes se esperaba a generar todo y recién después se
+    // traía la lista, en 3 viajes seguidos a la base). Si la generación
+    // crea alguna factura nueva, se vuelve a pedir la lista al terminar.
+    let montado = true;
+
+    const generar = async () => {
+      let creadas = 0;
+      const [parrilleros, ingresos] = await Promise.allSettled([
+        generarFacturasPendientes(),
+        generarFacturasPendientesDeIngresos(),
+      ]);
+      if (parrilleros.status === "fulfilled") creadas += parrilleros.value ?? 0;
+      else console.error("Error al generar facturas pendientes generales:", parrilleros.reason);
+      if (ingresos.status === "fulfilled") creadas += ingresos.value ?? 0;
+      else console.error("Error al generar facturas pendientes de ingresos:", ingresos.reason);
+      return creadas;
+    };
+
     (async () => {
-      // Antes de traer las listas, revisa reservas de parrillero pagadas
-      // (+1hr de margen) e ingresos finalizados (sin margen) que todavía
-      // no generaron su factura, y las crea. Cada sistema es independiente
-      // — colección propia, contador propio, try/catch propio.
-      try {
-        await generarFacturasPendientes();
-      } catch (err) {
-        console.error("Error al generar facturas pendientes generales:", err);
-      }
-      try {
-        await generarFacturasPendientesDeIngresos();
-      } catch (err) {
-        console.error("Error al generar facturas pendientes de ingresos:", err);
-      }
-      await cargarTodo();
-      onListo?.();
+      const [, creadas] = await Promise.all([cargarTodo().then(() => onListo?.()), generar()]);
+      if (montado && creadas > 0) await cargarTodo();
+      if (montado) setActualizando(false);
     })();
+
+    return () => {
+      montado = false;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -489,96 +525,184 @@ export default function Facturas({ usuario, onVolver, onListo }: FacturasProps) 
     }
   };
 
-  const listaVisible = tab === "general" ? facturas : facturasIngresos;
+  const [mesVisto, setMesVisto] = useState(() => {
+    if (mesRecordado) return mesRecordado;
+    const hoy = new Date();
+    return { anio: hoy.getFullYear(), mes: hoy.getMonth() };
+  });
+
+  const cambiarMes = (delta: number) => {
+    setMesVisto((prev) => {
+      const d = new Date(prev.anio, prev.mes + delta, 1);
+      const nuevo = { anio: d.getFullYear(), mes: d.getMonth() };
+      mesRecordado = nuevo;
+      return nuevo;
+    });
+  };
+
+  const esDelMes = (f: { fecha?: string; fechaCreacion?: string }) => {
+    const { anio, mes } = mesDeFactura(f);
+    return anio === mesVisto.anio && mes === mesVisto.mes;
+  };
+  const facturasMes = facturas.filter(esDelMes);
+  const facturasIngresosMes = facturasIngresos.filter(esDelMes);
+
+  const listaVisible = tab === "general" ? facturasMes : facturasIngresosMes;
+  const totalMes = listaVisible.reduce((acc, f) => acc + (Number(f.importe) || 0), 0);
+  const esMesActual = (() => {
+    const hoy = new Date();
+    return mesVisto.anio === hoy.getFullYear() && mesVisto.mes === hoy.getMonth();
+  })();
 
   return (
-    <main className="flex min-h-screen flex-col items-center bg-[#0d1117] px-4 py-12 text-white sm:px-6 sm:py-16">
-      <div className="mb-8 flex w-full max-w-3xl items-center justify-between">
-        <button
-          onClick={onVolver}
-          className="flex items-center gap-2 rounded-xl border border-white/10 px-4 py-2.5 text-sm text-white transition hover:bg-white/10"
-        >
-          <ArrowLeft size={18} />
-          Volver
-        </button>
-        <h1 className="text-2xl font-bold sm:text-3xl">Facturas</h1>
-        <div className="w-[92px] sm:w-[104px]" />
-      </div>
+    <main className="flex min-h-screen flex-col items-center bg-bg px-6 pb-24 pt-12 text-fg">
+      <header className="aparecer mb-8 flex w-full max-w-3xl items-end justify-between gap-4">
+        <div>
+          <button
+            onClick={onVolver}
+            className="mb-3 flex items-center gap-1.5 text-[13px] text-muted transition hover:text-fg"
+          >
+            <ArrowLeft size={14} strokeWidth={1.75} />
+            Administración
+          </button>
+          <h1 className="font-display text-5xl leading-none tracking-tight">Facturas</h1>
+          <p className="mt-2 text-sm text-muted">Comprobantes generados por parrilleros, controles, tags e ingresos.</p>
+        </div>
+      </header>
 
-      <div className="mb-6 flex rounded-xl border border-white/10 bg-white/5 p-1">
+      <div className="aparecer mb-6 flex w-full max-w-3xl items-center justify-between gap-3">
+      <div className="flex rounded-full border border-line bg-surface p-1 shadow-soft">
         <button
           onClick={() => setTab("general")}
-          className={`rounded-lg px-5 py-2 text-sm font-medium transition ${
-            tab === "general" ? "bg-blue-600 text-white" : "text-gray-400 hover:text-white"
+          className={`rounded-full px-5 py-2 text-sm transition ${
+            tab === "general" ? "bg-fg font-medium text-bg" : "text-muted hover:text-fg"
           }`}
         >
-          General ({facturas.length})
+          General ({facturasMes.length})
         </button>
         <button
           onClick={() => setTab("ingresos")}
-          className={`rounded-lg px-5 py-2 text-sm font-medium transition ${
-            tab === "ingresos" ? "bg-blue-600 text-white" : "text-gray-400 hover:text-white"
+          className={`rounded-full px-5 py-2 text-sm transition ${
+            tab === "ingresos" ? "bg-fg font-medium text-bg" : "text-muted hover:text-fg"
           }`}
         >
-          Ingresos ({facturasIngresos.length})
+          Ingresos ({facturasIngresosMes.length})
         </button>
       </div>
 
-      {error && <p className="mb-4 text-sm text-red-400">{error}</p>}
+        {/* Navegación entre meses */}
+        <div className="flex h-11 shrink-0 items-center rounded-full border border-line bg-surface p-1 shadow-soft">
+          <button
+            onClick={() => cambiarMes(-1)}
+            aria-label="Mes anterior"
+            className="flex h-9 w-9 items-center justify-center rounded-full text-muted transition hover:bg-bg hover:text-fg"
+          >
+            <ChevronLeft size={16} strokeWidth={1.75} />
+          </button>
+          <span className="w-36 text-center text-sm font-medium tabular-nums">
+            {MESES[mesVisto.mes]} {mesVisto.anio}
+          </span>
+          <button
+            onClick={() => cambiarMes(1)}
+            disabled={esMesActual}
+            aria-label="Mes siguiente"
+            className="flex h-9 w-9 items-center justify-center rounded-full text-muted transition enabled:hover:bg-bg enabled:hover:text-fg disabled:opacity-30"
+          >
+            <ChevronRight size={16} strokeWidth={1.75} />
+          </button>
+        </div>
+      </div>
+
+      {/* Resumen del mes */}
+      {!cargando && (
+        <div className="mb-5 flex w-full max-w-3xl items-baseline justify-between">
+          <p className="text-sm text-muted">
+            {listaVisible.length} factura{listaVisible.length === 1 ? "" : "s"} en {MESES[mesVisto.mes].toLowerCase()}
+          </p>
+          <p className="text-sm text-muted">
+            Total{" "}
+            <span className="font-display text-2xl tabular-nums text-fg">{formatearImporte(totalMes)}</span>
+          </p>
+        </div>
+      )}
+
+      {/* Mientras revisa si hay facturas nuevas para generar, la lista ya
+          se puede usar; solo se avisa con este indicador chico. */}
+      <p
+        className={`-mt-3 mb-4 flex h-4 items-center gap-1.5 text-xs text-subtle transition-opacity duration-300 ${
+          actualizando && !cargando ? "opacity-100" : "opacity-0"
+        }`}
+      >
+        <Loader2 size={12} className="animate-spin" />
+        Buscando facturas nuevas…
+      </p>
+
+      {error && <p className="mb-4 text-sm text-err">{error}</p>}
 
       {cargando ? (
-        <p className="text-gray-400">Cargando facturas…</p>
+        <div className="grid w-full max-w-3xl grid-cols-1 gap-4 sm:grid-cols-2">
+          {Array.from({ length: 6 }).map((_, i) => (
+            <div key={i} className="h-28 animate-pulse rounded-2xl bg-line" />
+          ))}
+        </div>
       ) : listaVisible.length === 0 ? (
-        <p className="text-gray-500">Todavía no hay facturas generadas en esta sección.</p>
+        <div className="aparecer flex flex-col items-center py-16 text-center">
+          <div className="flex h-14 w-14 items-center justify-center rounded-full border border-line bg-surface text-subtle shadow-soft">
+            <Receipt size={22} strokeWidth={1.5} />
+          </div>
+          <p className="mt-4 text-sm text-muted">
+            No hay facturas {tab === "ingresos" ? "de ingresos " : ""}en {MESES[mesVisto.mes].toLowerCase()} de {mesVisto.anio}.
+          </p>
+        </div>
       ) : (
         <div className="grid w-full max-w-3xl grid-cols-1 gap-4 sm:grid-cols-2">
           {tab === "general"
-            ? facturas.map((factura) => {
+            ? facturasMes.map((factura) => {
                 const esNueva = factura.estado === "nueva";
                 return (
                   <button
                     key={factura.id}
                     onClick={() => handleAbrirFactura(factura)}
                     className={`flex items-center gap-4 rounded-2xl border p-4 text-left shadow-lg transition hover:scale-[1.02] ${
-                      esNueva ? "border-blue-500/30 bg-blue-500/[0.08]" : "border-white/10 bg-white/[0.03] opacity-70"
+                      esNueva ? "border-line-strong bg-bg" : "border-line bg-bg opacity-70"
                     }`}
                   >
                     <div
                       className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${
-                        esNueva ? "bg-blue-500/15 text-blue-400" : "bg-white/5 text-gray-500"
+                        esNueva ? "bg-bg text-[#4f6bed]" : "bg-bg text-subtle"
                       }`}
                     >
                       <Receipt size={20} />
                     </div>
                     <div className="min-w-0 flex-1">
-                      <p className="truncate font-semibold text-white">{factura.titulo}</p>
-                      <p className="text-xs text-gray-400">
+                      <p className="truncate font-semibold text-fg">{factura.titulo}</p>
+                      <p className="text-xs text-muted">
                         {factura.numero} · {formatearImporte(factura.importe)}
                       </p>
                     </div>
                   </button>
                 );
               })
-            : facturasIngresos.map((factura) => {
+            : facturasIngresosMes.map((factura) => {
                 const esNueva = factura.estado === "nueva";
                 return (
                   <button
                     key={factura.id}
                     onClick={() => handleAbrirFacturaIngreso(factura)}
                     className={`flex items-center gap-4 rounded-2xl border p-4 text-left shadow-lg transition hover:scale-[1.02] ${
-                      esNueva ? "border-blue-500/30 bg-blue-500/[0.08]" : "border-white/10 bg-white/[0.03] opacity-70"
+                      esNueva ? "border-line-strong bg-bg" : "border-line bg-bg opacity-70"
                     }`}
                   >
                     <div
                       className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${
-                        esNueva ? "bg-blue-500/15 text-blue-400" : "bg-white/5 text-gray-500"
+                        esNueva ? "bg-bg text-[#4f6bed]" : "bg-bg text-subtle"
                       }`}
                     >
                       <Receipt size={20} />
                     </div>
                     <div className="min-w-0 flex-1">
-                      <p className="truncate font-semibold text-white">{factura.titulo}</p>
-                      <p className="text-xs text-gray-400">
+                      <p className="truncate font-semibold text-fg">{factura.titulo}</p>
+                      <p className="text-xs text-muted">
                         {factura.numero} · {formatearImporte(factura.importe)}
                       </p>
                     </div>

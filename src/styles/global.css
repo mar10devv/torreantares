@@ -1,9 +1,130 @@
 @import "tailwindcss";
+@import "@fontsource-variable/geist";
+@import "@fontsource/instrument-serif";
+@import "@fontsource/instrument-serif/400-italic.css";
 
-/* Estilo custom de scrollbar para toda la app */
+/* Modo oscuro por clase: Layout.astro pone/saca "dark" en <html>
+   según la preferencia guardada (ver ThemeToggle). */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* ------------------------------------------------------------------
+   Tokens de tema. Todo en hex/rgba plano a propósito: la PC de trabajo
+   usa Chrome 109, que no soporta color-mix() (lo que Tailwind v4 genera
+   con modificadores tipo bg-white/10). Por eso las clases de abajo
+   (bg-surface, text-fg, border-line…) apuntan a variables CSS y NUNCA
+   se usan con "/opacidad".
+   ------------------------------------------------------------------ */
+:root {
+  --bg: #f7f7f5;
+  --surface: #ffffff;
+  --surface-hover: #ffffff;
+  --line: #e7e6e2;
+  --line-strong: #cfcdc7;
+  --fg: #17171a;
+  --muted: #6f6e69;
+  --subtle: #a3a19b;
+  --overlay: rgba(20, 20, 18, 0.35);
+  /* Claro: sombra en capas, bien marcada para que las cards resalten */
+  --shadow: 0 1px 2px rgba(20, 20, 18, 0.06), 0 6px 16px -4px rgba(20, 20, 18, 0.1), 0 18px 36px -14px rgba(20, 20, 18, 0.16);
+  --shadow-hover: 0 2px 4px rgba(20, 20, 18, 0.06), 0 14px 28px -8px rgba(20, 20, 18, 0.16), 0 32px 56px -18px rgba(20, 20, 18, 0.26);
+  --danger: #c2410c;
+  --scroll-thumb: #cfcdc7;
+  /* Burbujas de Notas: plano, apenas separado del fondo */
+  --burbuja: #ffffff;
+  --loader-fondo: rgba(247, 247, 245, 0.88);
+  --loader-brillo: rgba(23, 23, 26, 0.35);
+  /* Colores de estado (texto / fondo suave / borde), legibles en claro */
+  --ok: #1d8a68;
+  --ok-soft: rgba(35, 160, 122, 0.1);
+  --ok-line: rgba(35, 160, 122, 0.3);
+  --warn: #9a6e06;
+  --warn-soft: rgba(209, 154, 18, 0.11);
+  --warn-line: rgba(209, 154, 18, 0.35);
+  --err: #c23a3a;
+  --err-soft: rgba(220, 74, 74, 0.09);
+  --err-line: rgba(220, 74, 74, 0.3);
+  --burbuja-sombra: 0 1px 1.5px rgba(20, 20, 18, 0.08);
+  color-scheme: light;
+}
+
+.dark {
+  --bg: #0c0c0d;
+  --surface: #151517;
+  --surface-hover: #1b1b1e;
+  --line: #242427;
+  --line-strong: #38383d;
+  --fg: #ededec;
+  --muted: #9a9a97;
+  --subtle: #5f5f5c;
+  --overlay: rgba(0, 0, 0, 0.6);
+  /* Oscuro: sombra negra + borde superior iluminado + un halo de brillo
+     suave alrededor, que crece un poco al pasar el mouse */
+  --shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 0 0 1px rgba(255, 255, 255, 0.02), 0 0 22px -6px rgba(255, 255, 255, 0.09), 0 12px 30px -10px rgba(0, 0, 0, 0.8);
+  --shadow-hover: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 0 0 1px rgba(255, 255, 255, 0.04), 0 0 34px -4px rgba(255, 255, 255, 0.16), 0 24px 48px -16px rgba(0, 0, 0, 0.9);
+  --danger: #f87171;
+  --scroll-thumb: #38383d;
+  --burbuja: #1c1c1f;
+  --loader-fondo: rgba(12, 12, 13, 0.86);
+  --loader-brillo: rgba(255, 255, 255, 0.75);
+  --ok: #4cc69c;
+  --ok-soft: rgba(35, 160, 122, 0.14);
+  --ok-line: rgba(35, 160, 122, 0.35);
+  --warn: #e5b94a;
+  --warn-soft: rgba(209, 154, 18, 0.14);
+  --warn-line: rgba(209, 154, 18, 0.38);
+  --err: #f08080;
+  --err-soft: rgba(220, 74, 74, 0.13);
+  --err-line: rgba(220, 74, 74, 0.35);
+  --burbuja-sombra: none;
+  color-scheme: dark;
+}
+
+@theme inline {
+  --font-sans: "Geist Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Instrument Serif", ui-serif, Georgia, serif;
+
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-hover: var(--surface-hover);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-fg: var(--fg);
+  --color-muted: var(--muted);
+  --color-subtle: var(--subtle);
+  --color-overlay: var(--overlay);
+  --color-danger: var(--danger);
+  --color-burbuja: var(--burbuja);
+  --color-ok: var(--ok);
+  --color-ok-soft: var(--ok-soft);
+  --color-ok-line: var(--ok-line);
+  --color-warn: var(--warn);
+  --color-warn-soft: var(--warn-soft);
+  --color-warn-line: var(--warn-line);
+  --color-err: var(--err);
+  --color-err-soft: var(--err-soft);
+  --color-err-line: var(--err-line);
+  --color-err-solid: #dc4a4a;
+  --color-ok-solid: #23a07a;
+  --color-warn-solid: #c08a0c;
+  --shadow-soft: var(--shadow);
+  --shadow-lift: var(--shadow-hover);
+}
+
+body {
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Transición suave al cambiar de tema (solo colores, barato de pintar) */
+.theme-transition,
+.theme-transition * {
+  transition: background-color 0.25s ease, border-color 0.25s ease, color 0.25s ease !important;
+}
+
+/* Scrollbar custom, adaptada al tema */
 * {
   scrollbar-width: thin; /* Firefox y Chrome 121+ */
-  scrollbar-color: #ffffff #000000; /* thumb blanco, track negro */
+  scrollbar-color: var(--scroll-thumb) transparent;
 }
 
 ::-webkit-scrollbar {
@@ -12,18 +133,18 @@
 }
 
 ::-webkit-scrollbar-track {
-  background: #000000;
+  background: transparent;
 }
 
 ::-webkit-scrollbar-thumb {
-  background-color: #ffffff;
+  background-color: var(--scroll-thumb);
   border-radius: 999px;
-  border: 2px solid #000000;
+  border: 2px solid transparent;
   background-clip: content-box;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background-color: rgba(255, 255, 255, 0.8);
+  background-color: var(--subtle);
 }
 
 /* Manito de mouse (pointer) en cualquier elemento clickeable */
@@ -52,4 +173,183 @@ textarea {
   -webkit-user-select: text;
   -moz-user-select: text;
   -ms-user-select: text;
+}
+
+/* Entrada suave (fade + leve subida). Solo opacity/transform: barato
+   de animar incluso en PCs con GPU limitada. Usar --delay para escalonar. */
+@keyframes aparecer {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.aparecer {
+  animation: aparecer 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+  animation-delay: var(--delay, 0ms);
+}
+@media (prefers-reduced-motion: reduce) {
+  .aparecer { animation: none; }
+}
+
+/* Fondo de todos los modales (clase bg-overlay): oscurece y desenfoca
+   lo de atrás, para que el texto del fondo no distraiga. */
+.bg-overlay {
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+}
+
+/* Burbuja de nota: fondo plano y sombra mínima (solo en claro) */
+.bg-burbuja {
+  box-shadow: var(--burbuja-sombra);
+}
+
+/* Cards con color propio (módulos y resumen). Cada card define en su
+   style --c (color), --c-soft (color suave) y --c-glow (sombra de color). */
+.tarjeta-color {
+  box-shadow: var(--shadow);
+  transition-property: transform, border-color, box-shadow;
+}
+.tarjeta-color:hover {
+  box-shadow: var(--shadow-hover), 0 18px 40px -18px var(--c-glow, transparent);
+}
+.icono-modulo {
+  background-color: var(--c-soft);
+  color: var(--c);
+}
+.group:hover > .icono-modulo {
+  background-color: var(--c);
+  color: #ffffff;
+}
+
+/* ------------------------------------------------------------------
+   Avisos estilo chat (NotificacionesChat.tsx)
+   ------------------------------------------------------------------ */
+
+/* La burbuja "salta" desde la esquina del avatar, con un leve rebote */
+@keyframes burbuja-entrar {
+  0% { opacity: 0; transform: translateY(10px) scale(0.6); }
+  60% { opacity: 1; transform: translateY(-2px) scale(1.03); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+.burbuja-entrar {
+  transform-origin: bottom left;
+  animation: burbuja-entrar 0.42s cubic-bezier(0.2, 0.8, 0.25, 1) both;
+}
+
+/* El avatar aparece con un pequeño "pop" */
+@keyframes burbuja-avatar {
+  0% { opacity: 0; transform: scale(0.4); }
+  70% { opacity: 1; transform: scale(1.1); }
+  100% { opacity: 1; transform: scale(1); }
+}
+.burbuja-avatar {
+  animation: burbuja-avatar 0.35s cubic-bezier(0.2, 0.8, 0.25, 1) both;
+}
+
+/* Al descartar: se va hacia la derecha (por donde llegó) y se achica */
+@keyframes burbuja-salir {
+  to { opacity: 0; transform: translateX(24px) scale(0.92); }
+}
+/* La burbuja crece desde la esquina del avatar (abajo a la derecha) */
+.burbuja-entrar.origen-derecha {
+  transform-origin: bottom right;
+}
+.burbuja-salir {
+  animation: burbuja-salir 0.26s ease-in forwards;
+}
+
+/* Los tres puntitos de "escribiendo…" */
+@keyframes punto-escribiendo {
+  0%, 60%, 100% { transform: translateY(0); opacity: 0.35; }
+  30% { transform: translateY(-4px); opacity: 1; }
+}
+.punto-escribiendo {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background-color: var(--muted);
+  animation: punto-escribiendo 1s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .burbuja-entrar,
+  .burbuja-avatar,
+  .burbuja-salir,
+  .punto-escribiendo {
+    animation: none;
+  }
+}
+
+/* ------------------------------------------------------------------
+   Loader (Loader.tsx). Todo lo que se mueve usa solo opacity/transform
+   para que lo anime la placa de video a 60 fps sin repintar.
+   ------------------------------------------------------------------ */
+.loader-fondo {
+  background-color: var(--loader-fondo);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+}
+
+/* Entrada: el logo aparece desde un poco más chico */
+@keyframes loader-entrada {
+  from { opacity: 0; transform: scale(0.85); }
+  to { opacity: 1; transform: scale(1); }
+}
+.loader-entrada { animation: loader-entrada 0.45s cubic-bezier(0.2, 0.8, 0.25, 1) both; }
+.loader-salida { transform: scale(0.92); transition: transform 0.3s ease-in; }
+
+/* Respirar */
+@keyframes loader-respira {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.06); }
+}
+.loader-respira {
+  animation: loader-respira 1.8s ease-in-out infinite;
+  will-change: transform;
+}
+
+.loader-base path { fill: var(--line-strong); }
+
+/* Brazo encendido: color + brillo dibujados UNA vez; se anima solo la opacidad */
+.loader-brazo {
+  opacity: 0;
+  color: var(--fg);
+  filter: drop-shadow(0 0 10px var(--loader-brillo));
+  animation: loader-brazo 1.8s ease-in-out infinite;
+  will-change: opacity;
+}
+.loader-brazo path { fill: var(--fg); }
+@keyframes loader-brazo {
+  0% { opacity: 0; }
+  18% { opacity: 1; }
+  55% { opacity: 0; }
+  100% { opacity: 0; }
+}
+
+/* Anillo que gira */
+@keyframes loader-orbita { to { transform: rotate(360deg); } }
+.loader-orbita {
+  animation: loader-orbita 1.4s linear infinite;
+  will-change: transform;
+}
+
+/* Barrita indeterminada que va y viene */
+@keyframes loader-barra {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(300%); }
+}
+.loader-barra {
+  animation: loader-barra 1.2s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+  will-change: transform;
+}
+
+/* El texto late suave */
+@keyframes loader-texto {
+  0%, 100% { opacity: 0.55; }
+  50% { opacity: 1; }
+}
+.loader-texto { animation: loader-texto 1.8s ease-in-out infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .loader-respira, .loader-orbita, .loader-barra, .loader-texto, .loader-entrada { animation: none; }
+  .loader-brazo { animation: none; opacity: 1; }
 }

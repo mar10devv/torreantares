@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from "react";
-import { ArrowLeft, Plus, ChevronLeft, ChevronRight, Search } from "lucide-react";
+import { ArrowLeft, Plus, ChevronLeft, ChevronRight, Search, X, MessagesSquare } from "lucide-react";
 import CreateNoteModal from "./CreateNoteModal";
 import NoteCard from "./NoteCard";
 import Loader from "./Loader";
@@ -298,111 +298,172 @@ export default function Notas({ usuario, onVolver, onListo }: NotasProps) {
   // filtrar ni ordenar del lado del cliente en ninguno de los dos casos.
   const notasVisibles = hayBusqueda ? resultadosBusqueda : notasDelMes;
 
+  // Agrupa las notas por día (separadores tipo "Hoy", "Ayer"… como en
+  // un chat), manteniendo el orden que ya traen.
+  const gruposPorDia: { clave: string; etiqueta: string; notas: Nota[] }[] = [];
+  notasVisibles.forEach((nota) => {
+    const d = new Date(nota.fecha);
+    const clave = `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+    const ultimo = gruposPorDia[gruposPorDia.length - 1];
+    if (ultimo && ultimo.clave === clave) ultimo.notas.push(nota);
+    else gruposPorDia.push({ clave, etiqueta: etiquetaDia(d), notas: [nota] });
+  });
+
+  let orden = 0;
+
   return (
-    <main className="flex min-h-screen flex-col items-center bg-[#0d1117] px-6 py-16 text-white">
+    <main className="flex min-h-screen flex-col items-center bg-bg px-6 pb-24 pt-12 text-fg">
+      <div className="w-full max-w-3xl">
+        {/* Encabezado */}
+        <header className="aparecer flex items-end justify-between gap-4">
+          <div>
+            <button
+              onClick={onVolver}
+              className="mb-3 flex items-center gap-1.5 text-[13px] text-muted transition hover:text-fg"
+            >
+              <ArrowLeft size={14} strokeWidth={1.75} />
+              Inicio
+            </button>
+            <h1 className="font-display text-5xl leading-none tracking-tight">Notas</h1>
+            <p className="mt-2 text-sm text-muted">El muro de recepción, compartido entre todos.</p>
+          </div>
 
-      <div className="mb-6 flex w-full max-w-2xl items-center justify-between">
-        <button
-          onClick={onVolver}
-          className="flex items-center gap-2 rounded-xl border border-white/10 px-4 py-2.5 text-sm text-white transition hover:bg-white/10"
-        >
-          <ArrowLeft size={18} />
-          Volver
-        </button>
-
-        <h1 className="text-3xl font-bold">Notas</h1>
-
-        <button
-          onClick={() => setIsModalOpen(true)}
-          className="flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-500"
-        >
-          <Plus size={18} />
-          Nueva nota
-        </button>
-      </div>
-
-      {/* Buscador */}
-      <div className="mb-6 flex w-full max-w-2xl gap-2">
-        <div className="relative flex-1">
-          <Search size={18} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-gray-500" />
-          <input
-            type="text"
-            value={busqueda}
-            onChange={(e) => setBusqueda(e.target.value)}
-            onKeyDown={handleBusquedaKeyDown}
-            placeholder="Buscar por depto, recepción, mantenimiento…"
-            className="w-full rounded-2xl border border-white/10 bg-white/5 py-3 pl-12 pr-4 text-sm text-white outline-none transition placeholder:text-gray-500 focus:outline-2 focus:outline-blue-500"
-          />
-        </div>
-        <button
-          onClick={handleBuscar}
-          className="rounded-2xl bg-blue-600 px-5 text-sm font-semibold text-white transition hover:bg-blue-500"
-        >
-          Buscar
-        </button>
-      </div>
-
-      {/* Selector de mes (oculto mientras hay una búsqueda activa) */}
-      {hayBusqueda ? (
-        <div className="mb-6 flex items-center gap-3 text-sm text-gray-400">
-          <span>
-            Resultados para "<span className="font-medium text-white">{terminoActivo}</span>"
-          </span>
           <button
-            onClick={handleLimpiarBusqueda}
-            className="rounded-full border border-white/10 px-3 py-1 text-xs text-gray-300 transition hover:bg-white/10"
+            onClick={() => setIsModalOpen(true)}
+            className="flex items-center gap-2 rounded-full bg-fg py-2.5 pl-4 pr-5 text-sm font-medium text-bg shadow-soft transition-[opacity,transform] hover:-translate-y-px hover:opacity-90"
           >
-            Limpiar
+            <Plus size={16} strokeWidth={2} />
+            Nueva nota
           </button>
-        </div>
-      ) : (
-        <div className="mb-8 flex items-center gap-4">
-          <button
-            onClick={() => cambiarMes(-1)}
-            className="rounded-lg border border-white/10 p-2 transition hover:bg-white/10"
-          >
-            <ChevronLeft size={18} />
-          </button>
-          <p className="w-44 text-center text-lg font-semibold capitalize">
-            {MESES[mesSeleccionado.mes]} {mesSeleccionado.anio}
-          </p>
-          <button
-            onClick={() => cambiarMes(1)}
-            className="rounded-lg border border-white/10 p-2 transition hover:bg-white/10"
-          >
-            <ChevronRight size={18} />
-          </button>
-        </div>
-      )}
+        </header>
 
-      <div className="flex w-full max-w-2xl flex-col gap-4">
-        {cargandoNotas ? (
-          <p className="text-center text-gray-400">Cargando notas…</p>
-        ) : errorNotas ? (
-          <p className="text-center text-red-400">{errorNotas}</p>
-        ) : (
-          <>
-            {notasVisibles.length === 0 && (
-              <p className="text-center text-gray-400">
+        {/* Barra de herramientas: buscador + selector de mes */}
+        <div
+          className="aparecer sticky top-0 z-20 -mx-2 mt-8 flex items-center gap-3 bg-bg px-2 py-3"
+          style={{ "--delay": "60ms" } as React.CSSProperties}
+        >
+          <div className="flex h-11 flex-1 items-center gap-2 rounded-full border border-line bg-surface pl-4 pr-1.5 shadow-soft transition focus-within:border-line-strong">
+            <Search size={16} strokeWidth={1.75} className="shrink-0 text-subtle" />
+            <input
+              type="text"
+              value={busqueda}
+              onChange={(e) => setBusqueda(e.target.value)}
+              onKeyDown={handleBusquedaKeyDown}
+              placeholder="Buscar por depto, recepción, mantenimiento…"
+              className="min-w-0 flex-1 bg-transparent text-sm text-fg outline-none placeholder:text-subtle"
+            />
+            {busqueda && (
+              <button
+                onClick={handleLimpiarBusqueda}
+                aria-label="Limpiar búsqueda"
+                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-subtle transition hover:bg-bg hover:text-fg"
+              >
+                <X size={14} strokeWidth={1.75} />
+              </button>
+            )}
+            <button
+              onClick={handleBuscar}
+              disabled={!busqueda.trim()}
+              className="h-8 shrink-0 rounded-full bg-fg px-4 text-[13px] font-medium text-bg transition-opacity enabled:hover:opacity-90 disabled:opacity-25"
+            >
+              Buscar
+            </button>
+          </div>
+
+          {!hayBusqueda && (
+            <div className="flex h-11 shrink-0 items-center rounded-full border border-line bg-surface p-1 shadow-soft">
+              <button
+                onClick={() => cambiarMes(-1)}
+                aria-label="Mes anterior"
+                className="flex h-9 w-9 items-center justify-center rounded-full text-muted transition hover:bg-bg hover:text-fg"
+              >
+                <ChevronLeft size={16} strokeWidth={1.75} />
+              </button>
+              <span className="w-36 text-center text-sm font-medium tabular-nums">
+                {MESES[mesSeleccionado.mes]} {mesSeleccionado.anio}
+              </span>
+              <button
+                onClick={() => cambiarMes(1)}
+                aria-label="Mes siguiente"
+                className="flex h-9 w-9 items-center justify-center rounded-full text-muted transition hover:bg-bg hover:text-fg"
+              >
+                <ChevronRight size={16} strokeWidth={1.75} />
+              </button>
+            </div>
+          )}
+        </div>
+
+        {hayBusqueda && (
+          <div className="aparecer mt-2 flex items-center gap-2 text-sm text-muted">
+            <span>
+              {buscando ? "Buscando" : `${notasVisibles.length} resultado${notasVisibles.length === 1 ? "" : "s"}`} para
+              <span className="ml-1 font-medium text-fg">“{terminoActivo}”</span>
+            </span>
+            <button
+              onClick={handleLimpiarBusqueda}
+              className="rounded-full border border-line px-2.5 py-0.5 text-xs transition hover:bg-surface hover:text-fg"
+            >
+              Ver todas
+            </button>
+          </div>
+        )}
+
+        {/* Muro */}
+        <div className="mt-4">
+          {cargandoNotas ? (
+            // Esqueleto mientras carga: burbujas grises alternadas
+            <div className="flex flex-col gap-4 pt-4">
+              {[60, 45, 70, 38].map((ancho, i) => (
+                <div key={i} className={`flex items-start gap-3 ${i % 2 ? "flex-row-reverse" : ""}`}>
+                  <div className="h-9 w-9 shrink-0 animate-pulse rounded-full bg-line" />
+                  <div className="h-16 animate-pulse rounded-[18px] bg-line" style={{ width: `${ancho}%` }} />
+                </div>
+              ))}
+            </div>
+          ) : errorNotas ? (
+            <p className="py-16 text-center text-sm text-danger">{errorNotas}</p>
+          ) : notasVisibles.length === 0 ? (
+            <div className="aparecer flex flex-col items-center py-20 text-center">
+              <div className="flex h-14 w-14 items-center justify-center rounded-full border border-line bg-surface text-subtle shadow-soft">
+                <MessagesSquare size={22} strokeWidth={1.5} />
+              </div>
+              <p className="mt-4 text-sm text-muted">
                 {hayBusqueda
-                  ? `No se encontraron notas para "${terminoActivo}".`
+                  ? `No se encontraron notas para “${terminoActivo}”.`
                   : `No hay notas en ${MESES[mesSeleccionado.mes].toLowerCase()} de ${mesSeleccionado.anio}.`}
               </p>
-            )}
+            </div>
+          ) : (
+            gruposPorDia.map((grupo) => (
+              <section key={grupo.clave} className="mb-4">
+                {/* Separador de día, como en WhatsApp */}
+                <div className="my-5 flex justify-center">
+                  <span className="rounded-full border border-line bg-surface px-3 py-1 text-[11.5px] font-medium text-muted shadow-soft">
+                    {grupo.etiqueta}
+                  </span>
+                </div>
 
-            {notasVisibles.map((nota) => (
-              <NoteCard
-  key={nota.id}
-  nota={nota}
-  esNueva={notasNuevasIds.has(nota.id)}
-  formatearFecha={formatearFecha}
-  onAddComment={(contenido) => handleAddComment(nota.id, contenido)}
-  puedeBorrar={esAdmin}                              // 👈 nuevo
-  onDelete={() => handleEliminarNota(nota.id)}        // 👈 nuevo
-/>
-            ))}
-          </>
-        )}
+                {grupo.notas.map((nota, i) => {
+                  const anterior = grupo.notas[i - 1];
+                  return (
+                    <NoteCard
+                      key={nota.id}
+                      nota={nota}
+                      esMia={nota.autor === usuario.nombre}
+                      esPrimeraDelGrupo={!anterior || anterior.autor !== nota.autor}
+                      orden={orden++}
+                      esNueva={notasNuevasIds.has(nota.id)}
+                      formatearFecha={formatearFecha}
+                      onAddComment={(contenido) => handleAddComment(nota.id, contenido)}
+                      puedeBorrar={esAdmin}
+                      onDelete={() => handleEliminarNota(nota.id)}
+                    />
+                  );
+                })}
+              </section>
+            ))
+          )}
+        </div>
       </div>
 
       <CreateNoteModal
@@ -414,4 +475,20 @@ export default function Notas({ usuario, onVolver, onListo }: NotasProps) {
       <Loader visible={buscando} mensaje="Buscando notas…" />
     </main>
   );
+}
+
+// "Hoy", "Ayer" o "Viernes 27 de noviembre" (con año si no es el actual).
+function etiquetaDia(fecha: Date) {
+  const hoy = new Date();
+  const soloFecha = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  const diff = Math.round((soloFecha(hoy) - soloFecha(fecha)) / 86_400_000);
+  if (diff === 0) return "Hoy";
+  if (diff === 1) return "Ayer";
+  const texto = fecha.toLocaleDateString("es-UY", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    ...(fecha.getFullYear() !== hoy.getFullYear() ? { year: "numeric" } : {}),
+  });
+  return texto.charAt(0).toUpperCase() + texto.slice(1);
 }
