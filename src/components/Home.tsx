@@ -7,7 +7,7 @@ import ConfirmarBorradoUsuarioModal from "./ConfirmarBorradoUsuarioModal";
 import Loader from "./Loader";
 import ThemeToggle from "./ThemeToggle";
 import logo from "../assets/logo.png";
-import { obtenerUsuariosDeDB } from "../lib/firebase";
+import { obtenerUsuariosDeDB, actualizarUsuarioEnDB } from "../lib/firebase";
 
 // Dashboard se carga siempre (es la primera pantalla tras el login),
 // así que lo dejamos como import normal. El resto de las vistas se
@@ -30,6 +30,8 @@ const PropietariosInquilinos = lazy(() => import("./PropietariosInquilinos"));
 const ControlTag = lazy(() => import("./ControlTag"));
 
 interface Usuario {
+  /** id del documento en Firestore (colección "usuarios"). */
+  id?: string;
   nombre: string;
   cargo: string;
   gmail: string;
@@ -238,10 +240,19 @@ export default function Home() {
     cargarUsuarios();
   };
 
-  const handleUserUpdated = (usuarioActualizado: Usuario) => {
+  // Antes la edición solo cambiaba la lista en pantalla y se perdía al
+  // recargar: ahora se guarda en Firestore. Si falla, el error sube al
+  // modal (que lo muestra y no se cierra).
+  const handleUserUpdated = async (usuarioActualizado: Usuario) => {
     if (editingIndex === null) return;
+    const original = usuarios[editingIndex];
+    if (!original?.id) throw new Error("El usuario no tiene id de Firestore");
+
+    const { nombre, cargo, gmail, telefono, contrasena } = usuarioActualizado;
+    await actualizarUsuarioEnDB(original.id, { nombre, cargo, gmail, telefono, contrasena });
+
     setUsuarios((prev) =>
-      prev.map((u, i) => (i === editingIndex ? usuarioActualizado : u))
+      prev.map((u, i) => (i === editingIndex ? { ...u, nombre, cargo, gmail, telefono, contrasena } : u))
     );
     setEditingIndex(null);
   };

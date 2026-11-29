@@ -14,9 +14,15 @@ interface CreateUserModalProps {
   isOpen: boolean;
   onClose: () => void;
   onUserCreated: (usuario: Usuario) => void;
-  onUserUpdated: (usuario: Usuario) => void;
+  onUserUpdated: (usuario: Usuario) => void | Promise<void>;
   usuarioEditando: Usuario | null;
 }
+
+// Clave que hay que ingresar para poder crear un usuario nuevo.
+// Ojo: vive en el código de la app (igual que la clave de borrado de
+// ConfirmarBorradoUsuarioModal), así que frena el uso casual pero no es
+// una protección fuerte contra alguien que sepa revisar el código.
+const CLAVE_CREAR_USUARIO = "33310";
 
 export default function CreateUserModal({
   isOpen,
@@ -33,7 +39,7 @@ export default function CreateUserModal({
   const [error, setError] = useState("");
   const [guardando, setGuardando] = useState(false);
 
-  // --- Verificación de PIN actual (solo aplica en modo edición) ---
+  // --- Verificación previa: clave de creación (crear) o PIN actual (editar) ---
   const [pinVerificado, setPinVerificado] = useState(false);
   const [pinVerificacion, setPinVerificacion] = useState("");
   const [errorVerificacion, setErrorVerificacion] = useState("");
@@ -91,8 +97,11 @@ export default function CreateUserModal({
   // El PIN solo acepta dígitos y se corta a 4 caracteres.
   const soloDigitos4 = (valor: string) => valor.replace(/\D/g, "").slice(0, 4);
 
+  // La clave de creación tiene 5 dígitos; el PIN de un usuario, hasta 4.
+  const largoVerificacion = esEdicion ? 4 : CLAVE_CREAR_USUARIO.length;
+
   const handlePinVerificacionChange = (valor: string) => {
-    setPinVerificacion(soloDigitos4(valor));
+    setPinVerificacion(valor.replace(/\D/g, "").slice(0, largoVerificacion));
     if (errorVerificacion) setErrorVerificacion("");
   };
 
@@ -101,15 +110,15 @@ export default function CreateUserModal({
   };
 
   const handleVerificarPin = () => {
-    if (!usuarioEditando) return;
-
-    if (!/^\d{1,4}$/.test(pinVerificacion)) {
-      setErrorVerificacion("Ingresá el PIN actual.");
+    if (!pinVerificacion) {
+      setErrorVerificacion(esEdicion ? "Ingresá el PIN actual." : "Ingresá la clave.");
       return;
     }
 
-    if (pinVerificacion !== usuarioEditando.contrasena) {
-      setErrorVerificacion("El PIN es incorrecto.");
+    const esperado = esEdicion ? usuarioEditando?.contrasena : CLAVE_CREAR_USUARIO;
+    if (pinVerificacion !== esperado) {
+      setErrorVerificacion(esEdicion ? "El PIN es incorrecto." : "La clave es incorrecta.");
+      setPinVerificacion("");
       return;
     }
 
@@ -120,8 +129,8 @@ export default function CreateUserModal({
   const handleGuardar = async () => {
     // Nadie debería llegar acá sin haber verificado el PIN actual en modo
     // edición, pero lo bloqueamos igual por las dudas.
-    if (esEdicion && !pinVerificado) {
-      setError("Primero tenés que verificar el PIN actual.");
+    if (!pinVerificado) {
+      setError(esEdicion ? "Primero tenés que verificar el PIN actual." : "Primero tenés que ingresar la clave.");
       return;
     }
 
@@ -161,10 +170,17 @@ export default function CreateUserModal({
     };
 
     if (esEdicion) {
-      // La edición contra Firestore la conectamos en un paso aparte.
-      onUserUpdated(datosUsuario);
-      resetForm();
-      onClose();
+      try {
+        setGuardando(true);
+        await onUserUpdated(datosUsuario);
+        resetForm();
+        onClose();
+      } catch (err) {
+        console.error("Error al editar usuario en Firestore:", err);
+        setError("No se pudieron guardar los cambios. Intentá de nuevo.");
+      } finally {
+        setGuardando(false);
+      }
       return;
     }
 
@@ -184,212 +200,173 @@ export default function CreateUserModal({
 
   // Modo edición, pero todavía no se verificó el PIN actual: mostramos
   // solo la pantalla de verificación, sin exponer ni permitir tocar nada más.
-  const mostrarVerificacion = esEdicion && !pinVerificado;
+  const mostrarVerificacion = !pinVerificado;
+
+  const claseCampo =
+    "w-full rounded-xl border border-line bg-bg px-4 py-3 text-sm text-fg outline-none transition placeholder:text-subtle focus:border-line-strong";
+  const claseEtiqueta = "mb-2 block text-[11px] font-medium uppercase tracking-[0.12em] text-subtle";
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-md"
-      onClick={handleClose}
-    >
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-overlay p-4" onClick={handleClose}>
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-lg rounded-3xl border border-white/10 bg-[#171b22]/90 p-8 shadow-2xl backdrop-blur-2xl"
+        className="aparecer w-full max-w-lg rounded-3xl border border-line bg-surface p-8 text-fg shadow-lift"
       >
-        {/* Header */}
-        <div className="mb-8 flex items-center justify-between">
-          <h2 className="text-2xl font-bold text-white">
-            {mostrarVerificacion
-              ? "Verificar PIN actual"
-              : esEdicion
-              ? "Editar usuario"
-              : "Nuevo usuario"}
-          </h2>
-
+        {/* Encabezado */}
+        <div className="mb-7 flex items-start justify-between">
+          <div>
+            <h2 className="font-display text-[34px] leading-none tracking-tight">
+              {mostrarVerificacion
+                ? esEdicion
+                  ? "Verificar PIN"
+                  : "Clave requerida"
+                : esEdicion
+                ? "Editar usuario"
+                : "Nuevo usuario"}
+            </h2>
+            {esEdicion && <p className="mt-2 text-[13px] text-muted">{usuarioEditando?.nombre}</p>}
+          </div>
           <button
             onClick={handleClose}
-            className="rounded-full p-2 transition hover:bg-white/10"
+            aria-label="Cerrar"
+            className="rounded-full p-1.5 text-subtle transition hover:bg-bg hover:text-fg"
           >
-            <X className="text-white" size={22} />
+            <X size={18} strokeWidth={1.75} />
           </button>
         </div>
 
         {mostrarVerificacion ? (
-          /* --- Paso 1: verificar el PIN actual --- */
+          /* --- Paso 1: clave para crear / PIN actual para editar --- */
           <div className="space-y-5">
-            <div className="flex items-center gap-3 rounded-xl border border-white/10 bg-white/5 p-4">
-              <Lock className="shrink-0 text-blue-400" size={20} />
-              <p className="text-sm text-gray-300">
-                Por seguridad, ingresá el PIN actual de{" "}
-                <span className="font-semibold text-white">
-                  {usuarioEditando?.nombre}
-                </span>{" "}
-                antes de poder modificar sus datos.
+            <div className="flex items-center gap-3 rounded-2xl bg-bg p-4">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-surface text-muted shadow-soft">
+                <Lock size={16} strokeWidth={1.75} />
+              </div>
+              <p className="text-sm leading-relaxed text-muted">
+                {esEdicion ? (
+                  <>
+                    Por seguridad, ingresá el PIN actual de{" "}
+                    <span className="font-medium text-fg">{usuarioEditando?.nombre}</span> antes de poder modificar sus
+                    datos.
+                  </>
+                ) : (
+                  <>Para crear un usuario nuevo tenés que ingresar la clave de administración.</>
+                )}
               </p>
             </div>
 
-            <div>
-              <label className="mb-2 block text-sm text-gray-300">
-                PIN actual <span className="text-red-500">*</span>
-              </label>
+            <input
+              type="password"
+              inputMode="numeric"
+              autoComplete="off"
+              value={pinVerificacion}
+              onChange={(e) => handlePinVerificacionChange(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") handleVerificarPin();
+              }}
+              maxLength={largoVerificacion}
+              placeholder={"•".repeat(largoVerificacion)}
+              autoFocus
+              aria-label={esEdicion ? "PIN actual" : "Clave para crear usuario"}
+              className={`w-full rounded-2xl border bg-bg px-4 py-4 text-center text-2xl tracking-[0.6em] text-fg outline-none transition placeholder:text-subtle ${
+                errorVerificacion ? "border-err-line" : "border-line focus:border-line-strong"
+              }`}
+            />
 
-              <input
-                type="password"
-                inputMode="numeric"
-                autoComplete="off"
-                required
-                value={pinVerificacion}
-                onChange={(e) => handlePinVerificacionChange(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") handleVerificarPin();
-                }}
-                maxLength={4}
-                placeholder="••••"
-                autoFocus
-                className="w-full rounded-xl border border-white/10 bg-white/10 px-4 py-3 text-center text-lg tracking-[0.5em] text-white outline-none transition focus:outline-2 focus:outline-blue-500"
-              />
-            </div>
+            {errorVerificacion && <p className="text-center text-sm text-err">{errorVerificacion}</p>}
 
-            {errorVerificacion && (
-              <p className="text-sm text-red-500">{errorVerificacion}</p>
-            )}
-
-            <div className="mt-8 flex justify-end gap-4">
+            <div className="flex gap-3 pt-2">
               <button
                 onClick={handleClose}
-                className="rounded-xl border border-white/10 px-5 py-3 text-white transition hover:bg-white/10"
+                className="flex-1 rounded-xl border border-line px-5 py-3 text-sm transition hover:bg-bg"
               >
                 Cancelar
               </button>
-
               <button
                 onClick={handleVerificarPin}
-                className="rounded-xl bg-blue-600 px-5 py-3 font-semibold text-white transition hover:bg-blue-500"
+                disabled={!pinVerificacion}
+                className="flex-1 rounded-xl bg-fg px-5 py-3 text-sm font-medium text-bg transition-opacity enabled:hover:opacity-90 disabled:opacity-30"
               >
-                Verificar
+                {esEdicion ? "Verificar" : "Continuar"}
               </button>
             </div>
           </div>
         ) : (
-          /* --- Paso 2 (o creación directa): formulario completo --- */
-          <>
-            <div className="space-y-5">
+          /* --- Paso 2: formulario completo --- */
+          <div className="aparecer">
+            <div className="space-y-4">
               <div>
-                <label className="mb-2 block text-sm text-gray-300">
-                  Nombre del empleado <span className="text-red-500">*</span>
-                </label>
-
+                <label className={claseEtiqueta}>Nombre del empleado</label>
                 <input
                   type="text"
-                  required
+                  autoFocus
                   value={nombre}
                   onChange={(e) => setNombre(e.target.value)}
-                  className="w-full rounded-xl border border-white/10 bg-white/10 px-4 py-3 text-white outline-none transition focus:outline-2 focus:outline-blue-500"
+                  className={claseCampo}
                 />
               </div>
 
               <div>
-                <label className="mb-2 block text-sm text-gray-300">
-                  Cargo <span className="text-red-500">*</span>
-                </label>
-
-                <select
-                  required
-                  value={cargo}
-                  onChange={(e) => setCargo(e.target.value)}
-                  className="w-full rounded-xl border border-white/10 bg-white/10 px-4 py-3 text-white outline-none transition focus:outline-2 focus:outline-blue-500"
-                >
-                  <option className="bg-[#171b22] text-white" value="Recepcionista">
-                    Recepcionista
-                  </option>
-                  <option className="bg-[#171b22] text-white" value="Administración">
-                    Administración
-                  </option>
-                  <option className="bg-[#171b22] text-white" value="Limpieza">
-                    Limpieza
-                  </option>
-                  <option className="bg-[#171b22] text-white" value="Mantenimiento">
-                    Mantenimiento
-                  </option>
+                <label className={claseEtiqueta}>Cargo</label>
+                <select value={cargo} onChange={(e) => setCargo(e.target.value)} className={claseCampo}>
+                  <option value="Recepcionista">Recepcionista</option>
+                  <option value="Administración">Administración</option>
+                  <option value="Limpieza">Limpieza</option>
+                  <option value="Mantenimiento">Mantenimiento</option>
                 </select>
               </div>
 
-              <div>
-                <label className="mb-2 block text-sm text-gray-300">
-                  Gmail <span className="text-red-500">*</span>
-                </label>
-
-                <input
-                  type="email"
-                  required
-                  value={gmail}
-                  onChange={(e) => setGmail(e.target.value)}
-                  className="w-full rounded-xl border border-white/10 bg-white/10 px-4 py-3 text-white outline-none transition focus:outline-2 focus:outline-blue-500"
-                />
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className={claseEtiqueta}>Gmail</label>
+                  <input type="email" value={gmail} onChange={(e) => setGmail(e.target.value)} className={claseCampo} />
+                </div>
+                <div>
+                  <label className={claseEtiqueta}>Teléfono</label>
+                  <input
+                    type="tel"
+                    value={telefono}
+                    onChange={(e) => setTelefono(e.target.value)}
+                    className={claseCampo}
+                  />
+                </div>
               </div>
 
               <div>
-                <label className="mb-2 block text-sm text-gray-300">
-                  Número de teléfono <span className="text-red-500">*</span>
-                </label>
-
-                <input
-                  type="tel"
-                  required
-                  value={telefono}
-                  onChange={(e) => setTelefono(e.target.value)}
-                  className="w-full rounded-xl border border-white/10 bg-white/10 px-4 py-3 text-white outline-none transition focus:outline-2 focus:outline-blue-500"
-                />
-              </div>
-
-              <div>
-                <label className="mb-2 block text-sm text-gray-300">
-                  {esEdicion
-                    ? "Nuevo PIN (opcional)"
-                    : "PIN (máximo 4 dígitos)"}{" "}
-                  {!esEdicion && <span className="text-red-500">*</span>}
-                </label>
-
+                <label className={claseEtiqueta}>{esEdicion ? "Nuevo PIN (opcional)" : "PIN (hasta 4 dígitos)"}</label>
                 <input
                   type="password"
                   inputMode="numeric"
                   autoComplete="off"
-                  required={!esEdicion}
                   value={contrasena}
                   onChange={(e) => handlePinChange(e.target.value)}
                   maxLength={4}
                   placeholder="••••"
-                  className="w-full rounded-xl border border-white/10 bg-white/10 px-4 py-3 text-center text-lg tracking-[0.5em] text-white outline-none transition focus:outline-2 focus:outline-blue-500"
+                  className={`${claseCampo} text-center text-lg tracking-[0.5em]`}
                 />
-
-                {esEdicion && (
-                  <p className="mt-2 text-xs text-gray-400">
-                    Dejalo vacío para mantener el PIN actual.
-                  </p>
-                )}
+                {esEdicion && <p className="mt-2 text-xs text-subtle">Dejalo vacío para mantener el PIN actual.</p>}
               </div>
 
-              {error && <p className="text-sm text-red-500">{error}</p>}
+              {error && <p className="text-sm text-err">{error}</p>}
             </div>
 
-            {/* Botones */}
-            <div className="mt-8 flex justify-end gap-4">
+            <div className="mt-7 flex gap-3">
               <button
                 onClick={handleClose}
                 disabled={guardando}
-                className="rounded-xl border border-white/10 px-5 py-3 text-white transition hover:bg-white/10 disabled:opacity-50"
+                className="flex-1 rounded-xl border border-line px-5 py-3 text-sm transition hover:bg-bg disabled:opacity-50"
               >
                 Cancelar
               </button>
-
               <button
                 onClick={handleGuardar}
                 disabled={guardando}
-                className="rounded-xl bg-blue-600 px-5 py-3 font-semibold text-white transition hover:bg-blue-500 disabled:opacity-50"
+                className="flex-1 rounded-xl bg-fg px-5 py-3 text-sm font-medium text-bg transition-opacity enabled:hover:opacity-90 disabled:opacity-50"
               >
-                {guardando ? "Guardando..." : esEdicion ? "Guardar cambios" : "Crear usuario"}
+                {guardando ? "Guardando…" : esEdicion ? "Guardar cambios" : "Crear usuario"}
               </button>
             </div>
-          </>
+          </div>
         )}
       </div>
     </div>

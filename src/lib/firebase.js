@@ -50,6 +50,12 @@ export async function crearUsuarioEnDB({ nombre, cargo, gmail, telefono, contras
   return docRef.id;
 }
 
+// Actualiza los datos de un usuario existente (lo usa "Editar usuario"
+// en la pantalla de selección de usuario, después de verificar su PIN).
+export async function actualizarUsuarioEnDB(usuarioId, cambios) {
+  await updateDoc(doc(db, "usuarios", usuarioId), limpiarUndefined(cambios));
+}
+
 // Trae todos los usuarios de la colección "usuarios"
 export async function obtenerUsuariosDeDB() {
   const snapshot = await getDocs(collection(db, "usuarios"));
