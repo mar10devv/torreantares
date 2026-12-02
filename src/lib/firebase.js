@@ -193,16 +193,45 @@ export async function migrarPalabrasClaveDeNotasExistentes() {
   return pendientes.length;
 }
 
-// Agrega un comentario dentro del array "comentarios" de una nota puntual
+// Agrega un comentario dentro del array "comentarios" de una nota puntual.
+// Las palabras del comentario se suman a "palabrasClave" de la nota, así
+// el buscador de Notas también encuentra la nota por lo que dicen sus
+// comentarios (antes solo buscaba en el texto de la nota).
 export async function agregarComentarioEnDB(notaId, { contenido, autor }) {
   const notaRef = doc(db, "notas", notaId);
+  const palabrasDelComentario = extraerPalabrasClave(contenido);
   await updateDoc(notaRef, {
     comentarios: arrayUnion({
       contenido,
       autor,
       fecha: new Date().toISOString(),
     }),
+    ...(palabrasDelComentario.length > 0 ? { palabrasClave: arrayUnion(...palabrasDelComentario) } : {}),
   });
+}
+
+// Palabras clave completas de una nota: las de su texto + las de todos sus comentarios.
+export function palabrasClaveDeNota(nota) {
+  const textos = [nota.contenido || "", ...(nota.comentarios || []).map((c) => c.contenido || "")];
+  return extraerPalabrasClave(textos.join(" "));
+}
+
+// Utilidad de UNA SOLA VEZ: completa "palabrasClave" en las notas que ya
+// tenían comentarios antes de este cambio (sus palabras no estaban
+// indexadas). Solo toca las notas a las que les falta alguna palabra, así
+// que se puede correr de nuevo sin efectos. Devuelve cuántas actualizó.
+export async function indexarComentariosDeNotasExistentes() {
+  const snapshot = await getDocs(collection(db, "notas"));
+  const pendientes = snapshot.docs.filter((d) => {
+    const nota = d.data();
+    const actuales = new Set(nota.palabrasClave || []);
+    return palabrasClaveDeNota(nota).some((p) => !actuales.has(p));
+  });
+
+  for (const d of pendientes) {
+    await updateDoc(doc(db, "notas", d.id), { palabrasClave: palabrasClaveDeNota(d.data()) });
+  }
+  return pendientes.length;
 }
 // Elimina una nota (solo debería llamarse desde la UI si el usuario tiene accesoAdministracion)
 export async function eliminarNotaEnDB(notaId) {
