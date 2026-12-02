@@ -11,11 +11,13 @@ import {
   Mail,
   Pencil,
   Bike,
-} from "lucide-react";
+  Trash2,
+} from "../lib/iconos";
 import {
   crearVehiculoEnDB,
   obtenerVehiculosDeDB,
   actualizarVehiculoEnDB,
+  eliminarVehiculoEnDB,
 } from "../lib/firebase";
 
 interface Usuario {
@@ -310,6 +312,17 @@ export default function Cocheras({ usuario, onVolver, onListo }: CocherasProps) 
     }
   };
 
+  const handleBorrarVehiculo = async (id: string) => {
+    try {
+      await eliminarVehiculoEnDB(id);
+      await cargarVehiculos();
+      setVehiculoEditando(null);
+    } catch (err) {
+      console.error("Error al borrar vehículo en Firestore:", err);
+      setErrorVehiculos("No se pudo borrar el vehículo. Intentá de nuevo.");
+    }
+  };
+
   const query = busqueda.trim();
   const buscoAlgo = query.length > 0;
   const queryMatricula = normalizarMatricula(query);
@@ -516,12 +529,18 @@ export default function Cocheras({ usuario, onVolver, onListo }: CocherasProps) 
       </div>
 
       {modalNuevoAbierto && (
-        <VehiculoModal onClose={() => setModalNuevoAbierto(false)} onGuardar={handleCrearVehiculo} />
+        <VehiculoModal
+          vehiculos={vehiculos}
+          onClose={() => setModalNuevoAbierto(false)}
+          onGuardar={handleCrearVehiculo}
+        />
       )}
 
       {vehiculoEditando && (
         <VehiculoModal
           vehiculoInicial={vehiculoEditando}
+          vehiculos={vehiculos}
+          onBorrar={() => handleBorrarVehiculo(vehiculoEditando.id)}
           onClose={() => setVehiculoEditando(null)}
           onGuardar={(datos) => handleEditarVehiculo(vehiculoEditando.id, datos)}
         />
@@ -606,10 +625,15 @@ export function MarcaInput({
 
 function VehiculoModal({
   vehiculoInicial,
+  vehiculos,
+  onBorrar,
   onClose,
   onGuardar,
 }: {
   vehiculoInicial?: Vehiculo | null;
+  vehiculos: Vehiculo[];
+  /** Solo en edición: borra el vehículo (pide confirmar con un segundo clic). */
+  onBorrar?: () => Promise<void>;
   onClose: () => void;
   onGuardar: (datos: {
     tipo: "auto" | "moto";
@@ -635,7 +659,47 @@ function VehiculoModal({
 
   const marcasDisponibles = tipo === "auto" ? MARCAS_AUTO : MARCAS_MOTO;
 
+  // Borrar en dos pasos: el primer clic pide confirmación en el mismo botón.
+  const [confirmandoBorrado, setConfirmandoBorrado] = useState(false);
+  const [borrando, setBorrando] = useState(false);
+  const handleBorrar = async () => {
+    if (!onBorrar) return;
+    if (!confirmandoBorrado) {
+      setConfirmandoBorrado(true);
+      return;
+    }
+    setBorrando(true);
+    try {
+      await onBorrar();
+    } finally {
+      setBorrando(false);
+    }
+  };
+
+  // Regla anti-duplicados: la matrícula identifica al vehículo, así que no
+  // puede haber dos con la misma. Una persona o un depto sí pueden tener
+  // varios vehículos (con matrículas distintas).
+  const otros = vehiculos.filter((v) => v.id !== vehiculoInicial?.id);
+  const matriculaNormalizada = normalizarMatricula(matricula);
+  const duplicado = matriculaNormalizada
+    ? otros.find((v) => normalizarMatricula(v.matricula || v.matriculaOriginal || "") === matriculaNormalizada)
+    : undefined;
+
+  // Aviso suave (no bloquea): la misma persona ya tiene OTRO vehículo en
+  // ese depto. Puede ser un segundo auto de verdad, o el mismo auto con la
+  // matrícula mal tipeada.
+  const nombreCompleto = normalizarTextoSimple(`${nombre} ${apellido}`).replace(/\s+/g, " ").trim();
+  const otrosDeLaPersona =
+    !duplicado && !esEdicion && nombre.trim() && apellido.trim() && apartamento.trim()
+      ? otros.filter(
+          (v) =>
+            (v.apartamento ?? "").trim() === apartamento.trim() &&
+            normalizarTextoSimple(`${v.nombre} ${v.apellido}`).replace(/\s+/g, " ").trim() === nombreCompleto
+        )
+      : [];
+
   const handleConfirmar = () => {
+    if (duplicado) return;
     const faltantes: string[] = [];
     if (!matricula.trim()) faltantes.push("Matrícula");
     if (!nombre.trim()) faltantes.push("Nombre");
@@ -708,7 +772,7 @@ function VehiculoModal({
                 value={matricula}
                 onChange={(e) => setMatricula(e.target.value)}
                 placeholder="Ej: ABC 1234"
-                className={`${inputClass} uppercase`}
+                className={`${inputClass} uppercase ${duplicado ? "border-err-line" : ""}`}
               />
             </div>
             <div>
@@ -772,16 +836,63 @@ function VehiculoModal({
             </div>
           </div>
 
+          {duplicado && (
+            <div className="flex items-start gap-2 rounded-lg border border-err-line bg-err-soft px-3 py-2.5 text-xs leading-relaxed text-err">
+              <TriangleAlert size={14} className="mt-0.5 shrink-0" />
+              <span>
+                La matrícula <span className="font-semibold">{duplicado.matriculaOriginal || duplicado.matricula}</span> ya
+                está registrada a nombre de{" "}
+                <span className="font-semibold">
+                  {duplicado.nombre} {duplicado.apellido}
+                </span>{" "}
+                (depto {duplicado.apartamento}). Si cambió de dueño o de depto, editá ese vehículo en vez de crear otro.
+              </span>
+            </div>
+          )}
+
+          {otrosDeLaPersona.length > 0 && (
+            <div className="flex items-start gap-2 rounded-lg border border-warn-line bg-warn-soft px-3 py-2.5 text-xs leading-relaxed text-warn">
+              <TriangleAlert size={14} className="mt-0.5 shrink-0" />
+              <span>
+                {nombre.trim()} ya tiene{" "}
+                {otrosDeLaPersona.length === 1 ? "otro vehículo" : `${otrosDeLaPersona.length} vehículos`} en este depto:{" "}
+                <span className="font-semibold">
+                  {otrosDeLaPersona.map((v) => `${v.matriculaOriginal || v.matricula}${v.marca ? ` (${v.marca})` : ""}`).join(", ")}
+                </span>
+                . Si es un segundo vehículo, seguí normal. Si es el mismo con la matrícula mal escrita, editá ese.
+              </span>
+            </div>
+          )}
+
           <div className="mt-2 flex gap-2">
-            <button
-              onClick={onClose}
-              className="flex-1 rounded-lg border border-line px-3 py-2.5 text-sm text-fg transition hover:bg-bg"
-            >
-              Cancelar
-            </button>
+            {esEdicion && onBorrar ? (
+              // En edición no hace falta "Cancelar": para cerrar está la X o
+              // tocar afuera. Este botón borra el vehículo.
+              <button
+                onClick={handleBorrar}
+                onMouseLeave={() => !borrando && setConfirmandoBorrado(false)}
+                disabled={borrando}
+                className={`flex flex-1 items-center justify-center gap-1.5 rounded-lg px-3 py-2.5 text-sm font-medium transition disabled:opacity-50 ${
+                  confirmandoBorrado
+                    ? "bg-err-solid text-white hover:opacity-90"
+                    : "border border-err-line text-err hover:bg-err-soft"
+                }`}
+              >
+                <Trash2 size={15} />
+                {borrando ? "Borrando…" : confirmandoBorrado ? "¿Seguro? Borrar" : "Borrar"}
+              </button>
+            ) : (
+              <button
+                onClick={onClose}
+                className="flex-1 rounded-lg border border-line px-3 py-2.5 text-sm text-fg transition hover:bg-bg"
+              >
+                Cancelar
+              </button>
+            )}
             <button
               onClick={handleConfirmar}
-              className="flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-fg px-3 py-2.5 text-sm font-semibold text-bg transition hover:opacity-90"
+              disabled={!!duplicado}
+              className="flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-fg px-3 py-2.5 text-sm font-semibold text-bg transition hover:opacity-90 disabled:opacity-30"
             >
               <Check size={16} />
               {esEdicion ? "Guardar cambios" : "Registrar"}

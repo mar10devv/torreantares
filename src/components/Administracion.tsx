@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { ArrowLeft, Beef, ShieldAlert, Receipt, ChevronRight } from "lucide-react";
+import { ArrowLeft, Beef, ShieldAlert, Receipt, ChevronRight } from "../lib/iconos";
 import Penalizaciones from "./Penalizaciones";
 import CobrarParrilleros from "./CobrarParrilleros";
 import Facturas from "./Facturas";

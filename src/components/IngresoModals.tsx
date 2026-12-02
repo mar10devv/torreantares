@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
-import { X, Check, Zap, CarFront, TriangleAlert } from "lucide-react";
+import { X, Check, Zap, CarFront, TriangleAlert } from "../lib/iconos";
 import type { Ingreso, Ocupacion, NuevoIngresoData } from "./Ingresos";
-import { PRECIO_UTE, buscarConflictoDeFechas } from "./Ingresos";
+import { PRECIO_UTE, buscarConflictoDeFechas, describirConflicto } from "./Ingresos";
 import { buscarCochera, UBICACION_LABEL, MENSAJE_SIN_COCHERA, MarcaInput, MARCAS_AUTO } from "./Cocheras";
 import type { Cochera } from "./Cocheras";
 import { buscarResidenteActivo } from "./PropietariosInquilinos";
@@ -41,12 +41,6 @@ function formatearImporte(valor: number) {
     currency: "UYU",
     maximumFractionDigits: 0,
   });
-}
-
-function formatearFechaCorta(fecha: string) {
-  const [anio, mes, dia] = fecha.split("-").map(Number);
-  const d = new Date(anio, mes - 1, dia);
-  return d.toLocaleDateString("es-UY", { day: "2-digit", month: "2-digit", year: "numeric" });
 }
 
 const inputClass =
@@ -154,19 +148,10 @@ function EstadoDeptoAviso({ conflicto }: { conflicto: Ingreso | undefined }) {
       <div className="mt-2 flex items-start gap-2 rounded-lg border border-err-line bg-err-soft px-3 py-2.5 text-xs leading-relaxed text-err">
         <TriangleAlert size={14} className="mt-0.5 shrink-0" />
         <span>
-          Este depto está ocupado por <span className="font-semibold">{conflicto.nombre}</span>
-          {conflicto.fechaSalida ? (
-            <>
-              . Se libera el{" "}
-              <span className="font-semibold">{formatearFechaCorta(conflicto.fechaSalida)}</span>.
-            </>
-          ) : (
-            <>
-              {" "}
-              y no tiene fecha de salida fija. Para ingresar a alguien nuevo hay que finalizar esa
-              estadía primero y corroborar que el depto quedó libre.
-            </>
-          )}
+          Estas fechas se pisan con <span className="font-semibold">{describirConflicto(conflicto)}</span>.
+          {conflicto.fechaSalida
+            ? " Elegí fechas que no se superpongan (puede entrar el mismo día que el otro sale)."
+            : " Hay que finalizar esa estadía primero."}
         </span>
       </div>
     );
@@ -175,7 +160,7 @@ function EstadoDeptoAviso({ conflicto }: { conflicto: Ingreso | undefined }) {
   return (
     <div className="mt-2 flex items-start gap-2 rounded-lg border border-ok-line bg-ok-soft px-3 py-2.5 text-xs leading-relaxed text-ok">
       <Check size={14} className="mt-0.5 shrink-0" />
-      <span>Depto disponible para esta fecha de ingreso.</span>
+      <span>Depto disponible para estas fechas.</span>
     </div>
   );
 }
@@ -336,7 +321,12 @@ export function NewIngresoModal({ isOpen, onClose, usuario, ingresos, onCrear }:
   // ingreso — no hace falta esperar a salir del campo ni a confirmar.
   const conflicto =
     form.apartamento.trim() !== "" && form.fechaIngreso
-      ? buscarConflictoDeFechas(ingresos, form.apartamento.trim(), form.fechaIngreso)
+      ? buscarConflictoDeFechas(
+          ingresos,
+          form.apartamento.trim(),
+          form.fechaIngreso,
+          sinFechaSalidaFija ? "" : form.fechaSalida
+        )
       : undefined;
 
   const set = (campo: keyof typeof ESTADO_INICIAL, valor: string) =>
@@ -366,20 +356,6 @@ export function NewIngresoModal({ isOpen, onClose, usuario, ingresos, onCrear }:
     form.email.trim() !== "" &&
     form.telefono.trim() !== "" &&
     form.apartamento.trim() !== "";
-
-  // Si el depto tiene un ingreso activo con fecha de salida conocida, esa
-  // fecha es el primer día disponible para un ingreso nuevo — se usa como
-  // "min" del calendario nativo, así no se puede seleccionar un día
-  // anterior por error. Si el ingreso activo no tiene fecha de salida
-  // (propietario o inquilino anual sin fecha fija), no hay "min" que
-  // ofrecer: en ese caso el bloqueo lo hace formCompleto (vía conflicto),
-  // no el calendario.
-  const ingresoActivoDelDepto = form.apartamento.trim()
-    ? ingresos.find(
-        (i) => i.apartamento === form.apartamento.trim() && !i.finalizado && !i.cancelado
-      )
-    : undefined;
-  const minFechaIngreso = ingresoActivoDelDepto?.fechaSalida || undefined;
 
   const handleClose = () => {
     if (enviando) return;
@@ -412,13 +388,7 @@ export function NewIngresoModal({ isOpen, onClose, usuario, ingresos, onCrear }:
     }
 
     if (conflicto) {
-      window.alert(
-        conflicto.fechaSalida
-          ? `El depto está ocupado por ${conflicto.nombre} hasta el ${formatearFechaCorta(
-              conflicto.fechaSalida
-            )}. Elegí esa fecha o una posterior.`
-          : `El depto está ocupado por ${conflicto.nombre} y no tiene fecha de salida fija. Hay que finalizar esa estadía antes de crear un ingreso nuevo.`
-      );
+      window.alert(`Estas fechas se pisan con ${describirConflicto(conflicto)}.`);
       return;
     }
 
@@ -533,7 +503,6 @@ export function NewIngresoModal({ isOpen, onClose, usuario, ingresos, onCrear }:
               <input
                 type="date"
                 value={form.fechaIngreso}
-                min={minFechaIngreso}
                 onChange={(e) => set("fechaIngreso", e.target.value)}
                 className={campoClass(form.fechaIngreso)}
               />

@@ -13,7 +13,7 @@ import {
   KeyRound,
   CircleDollarSign,
   Hash,
-} from "lucide-react";
+} from "../lib/iconos";
 import {
   crearNotaEnDB,
   crearControlTagEnDB,

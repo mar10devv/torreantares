@@ -1,4 +1,4 @@
-import { X, Phone, Mail } from "lucide-react";
+import { X, Phone, Mail } from "../lib/iconos";
 
 export interface ContactoDetalle {
   nombre: string;

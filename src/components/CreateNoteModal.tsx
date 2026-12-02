@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { X, ArrowUp, Loader2 } from "lucide-react";
+import { X, ArrowUp, Loader2 } from "../lib/iconos";
 
 interface CreateNoteModalProps {
   isOpen: boolean;

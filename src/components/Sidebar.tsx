@@ -1,4 +1,4 @@
-import { LayoutGrid, LogOut } from "lucide-react";
+import { LayoutGrid, LogOut } from "../lib/iconos";
 import logo from "../assets/logo.png";
 import ThemeToggle from "./ThemeToggle";
 import { MODULOS, COLOR_HEX, tinte, colorParaNombre } from "../lib/modulos";

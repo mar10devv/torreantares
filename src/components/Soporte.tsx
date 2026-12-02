@@ -11,7 +11,7 @@ import {
   Database,
   Code2,
   Tag,
-} from "lucide-react";
+} from "../lib/iconos";
 import logo from "../assets/logo.png";
 import { COLOR_HEX, tinte } from "../lib/modulos";
 interface SoporteProps {

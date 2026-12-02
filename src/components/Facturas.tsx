@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from "react";
-import { ArrowLeft, Receipt, Download, X, Loader2, ChevronLeft, ChevronRight } from "lucide-react";
+import { ArrowLeft, Receipt, Download, X, Loader2, ChevronLeft, ChevronRight } from "../lib/iconos";
 import logo from "../assets/logo.png";
 import { OCUPACION_LABEL, type Ocupacion } from "./Ingresos";
 import {

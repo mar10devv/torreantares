@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { X, Trash2, TriangleAlert } from "lucide-react";
+import { X, Trash2, TriangleAlert } from "../lib/iconos";
 
 interface Usuario {
   nombre: string;

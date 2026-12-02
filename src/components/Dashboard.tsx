@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import {
   Lock,
   LogOut,
-} from "lucide-react";
+} from "../lib/iconos";
 import logo from "../assets/logo.png";
 import ThemeToggle from "./ThemeToggle";
 import NotificacionesChat from "./NotificacionesChat";

@@ -16,7 +16,7 @@ import {
   Check,
   CarFront,
   Bike,
-} from "lucide-react";
+} from "../lib/iconos";
 import { tinte } from "../lib/modulos";
 import ContactoDetalleModal, { type ContactoDetalle } from "./ContactoDetalleModal";
 import { MarcaInput, MARCAS_AUTO, MARCAS_MOTO, normalizarMatricula } from "./Cocheras";
@@ -26,6 +26,8 @@ import {
   actualizarResidenteEnDB,
   eliminarResidenteEnDB,
   crearVehiculoEnDB,
+  actualizarVehiculoEnDB,
+  buscarVehiculoPorMatriculaEnDB,
   eliminarVehiculosDeResidenteEnDB,
   crearContactoEnDB,
   actualizarContactoEnDB,
@@ -587,7 +589,7 @@ export default function PropietariosInquilinos({ usuario, onVolver, onListo }: P
     if (!datos.vehiculo) return;
 
     try {
-      await crearVehiculoEnDB({
+      const datosVehiculo = {
         tipo: datos.vehiculo.tipo,
         matricula: normalizarMatricula(datos.vehiculo.matricula),
         matriculaOriginal: datos.vehiculo.matricula,
@@ -598,9 +600,19 @@ export default function PropietariosInquilinos({ usuario, onVolver, onListo }: P
         telefono: datos.telefono,
         correo: datos.email,
         residenteId,
-        autor: usuario.nombre,
-        fechaCreacion: new Date().toISOString(),
-      });
+      };
+      // Si la matrícula ya está en Cocheras, se actualiza ese vehículo y
+      // queda vinculado al residente, en vez de crear un duplicado.
+      // Solo si es del mismo depto (hay matrículas de relleno como "ABC123"
+      // compartidas por varias personas: no hay que pisar el auto de otro).
+      const encontrado = await buscarVehiculoPorMatriculaEnDB(datosVehiculo.matricula);
+      const existente =
+        encontrado && String(encontrado.apartamento ?? "").trim() === String(datos.apartamento).trim() ? encontrado : null;
+      if (existente) {
+        await actualizarVehiculoEnDB(existente.id, datosVehiculo);
+      } else {
+        await crearVehiculoEnDB({ ...datosVehiculo, autor: usuario.nombre, fechaCreacion: new Date().toISOString() });
+      }
     } catch (err) {
       console.error("Error al crear vehículo en Firestore:", err);
       // No bloqueamos el alta del residente por esto: ya quedó guardado.

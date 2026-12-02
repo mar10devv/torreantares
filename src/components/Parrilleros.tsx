@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { ArrowLeft, ChevronLeft, ChevronRight, Download } from "lucide-react";
+import { ArrowLeft, ChevronLeft, ChevronRight, Download } from "../lib/iconos";
 import DayGrillModal, { PRECIOS } from "./DayGrillModal";
 import type { ReservaParrillero, Turno, Ubicacion } from "./DayGrillModal";
 import PlanillaParrilleroModal from "./PlanillaParrillero";

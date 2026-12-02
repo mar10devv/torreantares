@@ -1,5 +1,5 @@
 import { useState, useRef } from "react";
-import { X, Download, Loader2, Lock } from "lucide-react";
+import { X, Download, Loader2, Lock } from "../lib/iconos";
 import type { ReservaParrillero, Ubicacion } from "./DayGrillModal";
 
 const MESES = [

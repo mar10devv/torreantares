@@ -1,9 +1,10 @@
 import { useState, useEffect, useRef } from "react";
-import { ArrowLeft, Plus, User, Car, Phone, Mail, MapPin, Zap, AlertTriangle } from "lucide-react";
+import { ArrowLeft, Plus, User, Car, Phone, Mail, MapPin, Zap, AlertTriangle, X } from "../lib/iconos";
 import { NewIngresoModal, FinalizarIngresoModal, CocheraAvisoModal, CompletarLecturaUteModal } from "./IngresoModals";
 import { normalizarMatricula, type Vehiculo } from "./Cocheras";
 import type { Contacto } from "./Contactos";
 import { buscarResidenteActivo } from "./PropietariosInquilinos";
+import GrillaOcupacion from "./GrillaOcupacion";
 import {
   crearIngresoEnDB,
   obtenerIngresosDeDB,
@@ -13,6 +14,10 @@ import {
   eliminarContactoEnDB,
   crearVehiculoEnDB,
   eliminarVehiculoEnDB,
+  obtenerVehiculosDeDB,
+  obtenerContactosDeDB,
+  buscarVehiculoPorMatriculaEnDB,
+  actualizarVehiculoEnDB,
   crearResidenteEnDB,
   actualizarResidenteEnDB,
 } from "../lib/firebase";
@@ -141,18 +146,34 @@ function formatearImporte(valor: number) {
 //   fija): bloquea SIEMPRE, sin importar qué fecha se elija para el
 //   ingreso nuevo, hasta que la estadía activa se finalice manualmente
 //   desde la lista de ingresos.
+//
+// Se pueden cargar varias reservas a futuro para un mismo depto mientras
+// no se pisen: dos estadías chocan solo si sus noches se superponen
+// (el día de salida de una puede ser el de entrada de la otra). Una
+// estadía sin fecha de salida ocupa "para siempre" desde que entra.
 export function buscarConflictoDeFechas(
   ingresos: Ingreso[],
   apartamento: string,
-  fechaIngreso: string
+  fechaIngreso: string,
+  fechaSalida = ""
 ): Ingreso | undefined {
   return ingresos.find(
     (i) =>
       i.apartamento === apartamento &&
       !i.finalizado &&
       !i.cancelado &&
-      (!i.fechaSalida || fechaIngreso < i.fechaSalida)
+      (!i.fechaSalida || fechaIngreso < i.fechaSalida) &&
+      (!fechaSalida || i.fechaIngreso < fechaSalida)
   );
+}
+
+// Texto para avisar con qué estadía choca una reserva nueva.
+export function describirConflicto(conflicto: Ingreso) {
+  return conflicto.fechaSalida
+    ? `${conflicto.nombre} del ${formatearFecha(conflicto.fechaIngreso)} al ${formatearFecha(conflicto.fechaSalida)}`
+    : `${conflicto.nombre} (${OCUPACION_LABEL[conflicto.ocupacion]}) desde el ${formatearFecha(
+        conflicto.fechaIngreso
+      )}, sin fecha de salida`;
 }
 
 // Modal genérico para mostrar por qué no se pudo crear un ingreso (depto
@@ -205,8 +226,12 @@ function IngresoCard({
   // siempre — sin esta guarda, "" < hoyISO() da true (comparación de
   // strings), y quedaría con el badge ámbar de "venció" apenas se creara.
   const vencido = !ingreso.cancelado && !ingreso.finalizado && !!ingreso.fechaSalida && ingreso.fechaSalida < hoyISO();
+  // Reserva a futuro: todavía no llegó.
+  const esReserva = !ingreso.cancelado && !ingreso.finalizado && ingreso.fechaIngreso > hoyISO();
 
-  const estado = ingreso.cancelado
+  const estado = esReserva
+    ? { texto: "Reservado", clase: "bg-line text-muted", punto: "bg-subtle" }
+    : ingreso.cancelado
     ? { texto: "Canceló", clase: "bg-err-soft text-err", punto: "bg-err-solid" }
     : ingreso.finalizado
     ? { texto: "Finalizado", clase: "bg-line text-muted", punto: "bg-subtle" }
@@ -339,7 +364,7 @@ function IngresoCard({
                 vencido ? "bg-warn-solid text-white" : "bg-fg text-bg"
               }`}
             >
-              Finalizar estadía
+              {esReserva ? "Cancelar o finalizar" : "Finalizar estadía"}
             </button>
           </div>
         )}
@@ -349,13 +374,22 @@ function IngresoCard({
 }
 
 export default function Ingresos({ usuario, onVolver, onListo }: IngresosProps) {
-  const [tab, setTab] = useState<"activos" | "finalizados">("activos");
+  // Siempre abre en la grilla; después se puede cambiar de pestaña.
+  const [tab, setTab] = useState<"grilla" | "activos" | "finalizados">("grilla");
   const [modalNuevoAbierto, setModalNuevoAbierto] = useState(false);
   const [ingresoAFinalizar, setIngresoAFinalizar] = useState<Ingreso | null>(null);
   const [ingresoParaAvisoCochera, setIngresoParaAvisoCochera] = useState<Ingreso | null>(null);
   const [ingresoParaCompletarUte, setIngresoParaCompletarUte] = useState<Ingreso | null>(null);
   const [error, setError] = useState("");
   const [errorCreacion, setErrorCreacion] = useState<string | null>(null);
+  // Estadía que se tocó en la grilla (se muestra en un modal).
+  const [ingresoSeleccionado, setIngresoSeleccionado] = useState<Ingreso | null>(null);
+  useEffect(() => {
+    if (!ingresoSeleccionado) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setIngresoSeleccionado(null);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [ingresoSeleccionado]);
 
   const ultimoIngresoCreadoRef = useRef<Ingreso | null>(null);
 
@@ -383,8 +417,12 @@ export default function Ingresos({ usuario, onVolver, onListo }: IngresosProps) 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Activos = quién está adentro HOY. Las reservas que todavía no
+  // empezaron no aparecen acá: se ven en la grilla. Los que ya pasaron su
+  // salida y nadie finalizó siguen apareciendo (para validar).
+  const hoy = hoyISO();
   const activos = ingresos
-    .filter((i) => !i.finalizado)
+    .filter((i) => !i.finalizado && i.fechaIngreso <= hoy)
     .sort((a, b) => b.fechaCreacion.localeCompare(a.fechaCreacion));
   const finalizados = ingresos
     .filter((i) => i.finalizado)
@@ -397,21 +435,69 @@ export default function Ingresos({ usuario, onVolver, onListo }: IngresosProps) 
     setModalNuevoAbierto(true);
   };
 
-  const handleAbrirFinalizar = (ingreso: Ingreso) => setIngresoAFinalizar(ingreso);
-  const handleAbrirCompletarUte = (ingreso: Ingreso) => setIngresoParaCompletarUte(ingreso);
+  const handleAbrirFinalizar = (ingreso: Ingreso) => {
+    setIngresoSeleccionado(null);
+    setIngresoAFinalizar(ingreso);
+  };
+  const handleAbrirCompletarUte = (ingreso: Ingreso) => {
+    setIngresoSeleccionado(null);
+    setIngresoParaCompletarUte(ingreso);
+  };
 
   // Borra en Firestore el contacto y/o vehículo que se crearon automáticamente
   // al registrar este ingreso (se llama al finalizar o cancelar la estadía).
+  //
+  // Regla: solo los propietarios quedan guardados. Inquilinos, invitados e
+  // inquilinos anuales se borran de Cocheras y Contactos al irse.
+  //
+  // Además de los registros que creó el propio ingreso, borra los que se
+  // hayan cargado A MANO para la misma persona (pasó: recepción cargó el
+  // auto en Cocheras antes del check-in, quedó duplicado y al finalizar
+  // solo se borraba la copia del ingreso). Coincidencia = mismo depto y
+  // (misma matrícula o mismo nombre completo). Nunca toca registros
+  // vinculados a un propietario/inquilino de Propietarios (residenteId) ni
+  // los que pertenecen a otra estadía que sigue activa.
   const limpiarRegistrosAsociados = async (ingreso: Ingreso) => {
-    if (ingreso.ocupacion !== "inquilino" && ingreso.ocupacion !== "invitado") return;
+    if (ingreso.ocupacion === "propietario") return;
+
+    const normalizarTexto = (s: string | undefined) =>
+      (s ?? "")
+        .normalize("NFD")
+        .replace(/[̀-ͯ]/g, "")
+        .toLowerCase()
+        .replace(/\s+/g, " ")
+        .trim();
+    const nombreHuesped = normalizarTexto(ingreso.nombre);
+    const matriculaHuesped = ingreso.matricula ? normalizarMatricula(ingreso.matricula) : "";
+    const depto = ingreso.apartamento.trim();
+
+    // Registros de otras estadías activas: esos no se tocan.
+    const otrasActivas = ingresos.filter((i) => i.id !== ingreso.id && !i.finalizado && !i.cancelado);
+    const protegidos = new Set(
+      otrasActivas.flatMap((i) => [i.vehiculoRegistradoId, i.contactoRegistradoId]).filter(Boolean) as string[]
+    );
 
     try {
-      if (ingreso.contactoRegistradoId) {
-        await eliminarContactoEnDB(ingreso.contactoRegistradoId);
-      }
-      if (ingreso.vehiculoRegistradoId) {
-        await eliminarVehiculoEnDB(ingreso.vehiculoRegistradoId);
-      }
+      const [vehiculos, contactos] = await Promise.all([obtenerVehiculosDeDB(), obtenerContactosDeDB()]);
+
+      const vehiculosABorrar = (vehiculos as (Vehiculo & { residenteId?: string })[]).filter((v) => {
+        if (v.id === ingreso.vehiculoRegistradoId) return true;
+        if (protegidos.has(v.id) || v.residenteId || (v.apartamento ?? "").trim() !== depto) return false;
+        const mismaMatricula = !!matriculaHuesped && normalizarMatricula(v.matricula || v.matriculaOriginal || "") === matriculaHuesped;
+        const mismoNombre = !!nombreHuesped && normalizarTexto(`${v.nombre} ${v.apellido}`) === nombreHuesped;
+        return mismaMatricula || mismoNombre;
+      });
+
+      const contactosABorrar = (contactos as (Contacto & { residenteId?: string })[]).filter((c) => {
+        if (c.id === ingreso.contactoRegistradoId) return true;
+        if (protegidos.has(c.id) || c.residenteId || (c.apartamento ?? "").trim() !== depto) return false;
+        return !!nombreHuesped && normalizarTexto(`${c.nombre} ${c.apellido}`) === nombreHuesped;
+      });
+
+      await Promise.all([
+        ...vehiculosABorrar.map((v) => eliminarVehiculoEnDB(v.id)),
+        ...contactosABorrar.map((c) => eliminarContactoEnDB(c.id)),
+      ]);
     } catch (err) {
       console.error("Error al limpiar contacto/vehículo asociados:", err);
     }
@@ -459,21 +545,13 @@ export default function Ingresos({ usuario, onVolver, onListo }: IngresosProps) 
   const handleCrearIngreso = async (datos: NuevoIngresoData): Promise<boolean> => {
     setErrorCreacion(null);
 
-    const conflicto = buscarConflictoDeFechas(ingresos, datos.apartamento, datos.fechaIngreso);
+    const conflicto = buscarConflictoDeFechas(ingresos, datos.apartamento, datos.fechaIngreso, datos.fechaSalida);
     if (conflicto) {
-      // El conflicto puede venir de un ingreso CON fecha de salida
-      // (inquilino, invitado, inquilino anual con fecha cargada) o SIN
-      // ella (propietario, inquilino anual sin fecha fija). En el primer
-      // caso se le puede decir a partir de cuándo se libera; en el
-      // segundo no hay fecha que ofrecer, hay que finalizar manualmente.
       setErrorCreacion(
-        conflicto.fechaSalida
-          ? `El depto ${datos.apartamento} está ocupado por ${conflicto.nombre} hasta el ${formatearFecha(
-              conflicto.fechaSalida
-            )}. Podés registrar un ingreso nuevo a partir de esa fecha.`
-          : `El depto ${datos.apartamento} está ocupado por ${conflicto.nombre} (${
-              OCUPACION_LABEL[conflicto.ocupacion]
-            }) y no tiene fecha de salida fija. Primero hay que finalizar esa estadía desde la lista de ingresos activos y corroborar que el depto quedó libre.`
+        `Esas fechas se pisan con otra estadía del depto ${datos.apartamento}: ${describirConflicto(conflicto)}.` +
+          (conflicto.fechaSalida
+            ? " Elegí fechas que no se superpongan (puede entrar el mismo día que el otro sale)."
+            : " Primero hay que finalizar esa estadía desde la lista de ingresos activos.")
       );
       return false;
     }
@@ -507,7 +585,30 @@ export default function Ingresos({ usuario, onVolver, onListo }: IngresosProps) 
           autor: usuario.nombre,
           fechaCreacion: new Date().toISOString(),
         };
-        vehiculoRegistradoId = await crearVehiculoEnDB(nuevoVehiculo);
+        // Si la matrícula ya está en Cocheras para este depto (por ejemplo, recepción la
+        // cargó a mano antes del check-in) no se crea otra copia:
+        // - si es de un propietario/inquilino de Propietarios (residenteId),
+        //   se deja como está y no se vincula (no se borra al irse);
+        // - si no, se actualiza con los datos de este huésped y se vincula,
+        //   así se borra cuando finalice la estadía.
+        // Solo se reutiliza si es del mismo depto: hay matrículas de relleno
+        // (ej. "ABC123" para autos sin matrícula conocida) compartidas por
+        // varias personas, y no queremos pisar el auto de otro depto.
+        const encontrado = (await buscarVehiculoPorMatriculaEnDB(nuevoVehiculo.matricula)) as
+          | (Vehiculo & { residenteId?: string })
+          | null;
+        const existente =
+          encontrado && (encontrado.apartamento ?? "").trim() === datos.apartamento.trim() ? encontrado : null;
+        if (!existente) {
+          vehiculoRegistradoId = await crearVehiculoEnDB(nuevoVehiculo);
+        } else if (!existente.residenteId) {
+          const { autor: _a, fechaCreacion: _f, ...datosHuesped } = nuevoVehiculo;
+          await actualizarVehiculoEnDB(existente.id, {
+            ...datosHuesped,
+            marca: datosHuesped.marca || existente.marca,
+          });
+          vehiculoRegistradoId = existente.id;
+        }
       }
 
       const nuevoIngresoData = {
@@ -651,14 +752,6 @@ export default function Ingresos({ usuario, onVolver, onListo }: IngresosProps) 
             <h1 className="font-display text-5xl leading-none tracking-tight">Ingresos</h1>
             <p className="mt-2 text-sm text-muted">Estadías de inquilinos, invitados y propietarios.</p>
           </div>
-
-          <button
-            onClick={handleAbrirNuevo}
-            className="flex items-center gap-2 rounded-full bg-fg py-2.5 pl-4 pr-5 text-sm font-medium text-bg shadow-soft transition-[opacity,transform] hover:-translate-y-px hover:opacity-90"
-          >
-            <Plus size={16} strokeWidth={2} />
-            Nuevo ingreso
-          </button>
         </header>
 
         {error && <p className="mt-6 text-sm text-danger">{error}</p>}
@@ -671,6 +764,7 @@ export default function Ingresos({ usuario, onVolver, onListo }: IngresosProps) 
           <div className="flex h-11 items-center rounded-full border border-line bg-surface p-1 shadow-soft">
             {(
               [
+                ["grilla", "Grilla", null],
                 ["activos", "Activos", activos.length],
                 ["finalizados", "Finalizados", finalizados.length],
               ] as const
@@ -683,13 +777,15 @@ export default function Ingresos({ usuario, onVolver, onListo }: IngresosProps) 
                 }`}
               >
                 {texto}
-                <span
-                  className={`min-w-5 rounded-full px-1.5 text-center text-[11px] tabular-nums ${
-                    tab === clave ? "bg-[rgba(127,127,127,0.25)]" : "bg-bg text-subtle"
-                  }`}
-                >
-                  {cantidad}
-                </span>
+                {cantidad !== null && (
+                  <span
+                    className={`min-w-5 rounded-full px-1.5 text-center text-[11px] tabular-nums ${
+                      tab === clave ? "bg-[rgba(127,127,127,0.25)]" : "bg-bg text-subtle"
+                    }`}
+                  >
+                    {cantidad}
+                  </span>
+                )}
               </button>
             ))}
           </div>
@@ -702,10 +798,23 @@ export default function Ingresos({ usuario, onVolver, onListo }: IngresosProps) 
           )}
         </div>
 
+        {/* Nuevo ingreso: debajo de las pestañas */}
+        <div className="aparecer mt-4" style={{ "--delay": "90ms" } as React.CSSProperties}>
+          <button
+            onClick={handleAbrirNuevo}
+            className="flex items-center gap-2 rounded-full bg-fg py-2.5 pl-4 pr-5 text-sm font-medium text-bg shadow-soft transition-[opacity,transform] hover:-translate-y-px hover:opacity-90"
+          >
+            <Plus size={16} strokeWidth={2} />
+            Nuevo ingreso
+          </button>
+        </div>
+
         {/* Lista */}
         <div className="mt-6 flex flex-col gap-4">
           {cargandoIngresos ? (
             [0, 1, 2].map((i) => <div key={i} className="h-44 animate-pulse rounded-3xl bg-line" />)
+          ) : tab === "grilla" ? (
+            <GrillaOcupacion ingresos={ingresos} onSeleccionar={setIngresoSeleccionado} />
           ) : listaVisible.length === 0 ? (
             <div className="aparecer flex flex-col items-center py-20 text-center">
               <div className="flex h-14 w-14 items-center justify-center rounded-full border border-line bg-surface text-subtle shadow-soft">
@@ -753,6 +862,30 @@ export default function Ingresos({ usuario, onVolver, onListo }: IngresosProps) 
       />
 
       {errorCreacion && <ErrorIngresoModal mensaje={errorCreacion} onClose={() => setErrorCreacion(null)} />}
+
+      {/* Detalle de una estadía tocada en la grilla */}
+      {ingresoSeleccionado && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-overlay p-4"
+          onClick={() => setIngresoSeleccionado(null)}
+        >
+          <div className="relative w-full max-w-2xl" onClick={(e) => e.stopPropagation()}>
+            <button
+              onClick={() => setIngresoSeleccionado(null)}
+              aria-label="Cerrar"
+              className="absolute -top-11 right-0 flex h-9 w-9 items-center justify-center rounded-full border border-line bg-surface text-muted shadow-soft transition hover:text-fg"
+            >
+              <X size={16} strokeWidth={1.75} />
+            </button>
+            <IngresoCard
+              ingreso={ingresoSeleccionado}
+              orden={0}
+              onFinalizar={handleAbrirFinalizar}
+              onCompletarUte={handleAbrirCompletarUte}
+            />
+          </div>
+        </div>
+      )}
     </main>
   );
 }

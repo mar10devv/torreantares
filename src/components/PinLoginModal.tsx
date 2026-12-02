@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { X, Lock, LogIn } from "lucide-react";
+import { X, Lock, LogIn } from "../lib/iconos";
 
 interface Usuario {
   nombre: string;

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { MessageCircle, ArrowUp, Trash2 } from "lucide-react";
+import { MessageCircle, ArrowUp, Trash2 } from "../lib/iconos";
 import { colorParaNombre, tinte } from "../lib/modulos";
 
 interface Comentario {

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { X, Check } from "lucide-react";
+import { X, Check } from "../lib/iconos";
 import type { Contacto, NuevoContactoData } from "./Contactos";
 
 interface Usuario {

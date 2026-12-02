@@ -9,7 +9,7 @@ import {
   Home,
   CircleHelp,
   Tag,
-} from "lucide-react";
+} from "./iconos";
 
 // Lista única de módulos de la app. La usan el Dashboard (grid de
 // cards) y el menú lateral (Sidebar), así no se desincronizan.

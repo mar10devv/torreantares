@@ -275,6 +275,16 @@ export async function obtenerVehiculosDeDB() {
   }));
 }
 
+// Busca un vehículo por matrícula ya normalizada (mayúsculas, sin espacios
+// ni guiones). La matrícula identifica al vehículo: se usa para no crear
+// duplicados desde Ingresos o Propietarios. Devuelve el primero o null.
+export async function buscarVehiculoPorMatriculaEnDB(matriculaNormalizada) {
+  if (!matriculaNormalizada) return null;
+  const snapshot = await getDocs(query(collection(db, "vehiculos"), where("matricula", "==", matriculaNormalizada)));
+  const d = snapshot.docs[0];
+  return d ? { id: d.id, ...d.data() } : null;
+}
+
 // Actualiza campos puntuales de un vehículo existente (ej: editar datos)
 export async function actualizarVehiculoEnDB(vehiculoId, cambios) {
   const vehiculoRef = doc(db, "vehiculos", vehiculoId);

@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from "react";
-import { MoreHorizontal, ArrowRight, Pencil, Trash2 } from "lucide-react";
+import { MoreHorizontal, ArrowRight, Pencil, Trash2 } from "../lib/iconos";
 
 interface Usuario {
   nombre: string;

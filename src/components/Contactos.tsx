@@ -14,7 +14,7 @@ import {
   Trash2,
   X,
   Check,
-} from "lucide-react";
+} from "../lib/iconos";
 import CreateContactoModal from "./CreateContactoModal";
 import { colorParaNombre } from "../lib/modulos";
 import ContactoDetalleModal, { type ContactoDetalle } from "./ContactoDetalleModal";

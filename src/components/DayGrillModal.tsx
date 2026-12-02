@@ -10,7 +10,7 @@ import {
   TriangleAlert,
   CalendarDays,
   MapPin,
-} from "lucide-react";
+} from "../lib/iconos";
 
 export type Turno = "mediodia" | "noche";
 export type Ubicacion = "interior" | "exterior";

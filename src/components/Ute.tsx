@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { ArrowLeft, Search, Zap, TriangleAlert, X } from "lucide-react";
+import { ArrowLeft, Search, Zap, TriangleAlert, X } from "../lib/iconos";
 
 interface Usuario {
   nombre: string;

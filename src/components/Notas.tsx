@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from "react";
-import { ArrowLeft, Plus, ChevronLeft, ChevronRight, Search, X, MessagesSquare } from "lucide-react";
+import { ArrowLeft, Plus, ChevronLeft, ChevronRight, Search, X, MessagesSquare } from "../lib/iconos";
 import CreateNoteModal from "./CreateNoteModal";
 import NoteCard from "./NoteCard";
 import Loader from "./Loader";

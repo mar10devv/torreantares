@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Moon, Sun } from "lucide-react";
+import { Moon, Sun } from "../lib/iconos";
 
 const TEMA_KEY = "torreantares_tema";
 

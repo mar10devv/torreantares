@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { X, ArrowRight } from "lucide-react";
+import { X, ArrowRight } from "../lib/iconos";
 import { MODULOS, COLOR_HEX, tinte } from "../lib/modulos";
 import type { Notificacion, TipoNotificacion } from "../lib/resumen";
 

@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { X, Lock } from "lucide-react";
+import { X, Lock } from "../lib/iconos";
 import { crearUsuarioEnDB } from "../lib/firebase";
 
 interface Usuario {
