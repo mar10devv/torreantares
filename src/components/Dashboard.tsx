@@ -118,7 +118,7 @@ export default function Dashboard({
           <img
             src={logo.src}
             alt="Torre Antares"
-            className="h-9 w-9 object-contain invert dark:invert-0"
+            className="h-9 w-9 object-contain logo-tema"
           />
           <span className="font-display text-2xl leading-none tracking-tight">Torre Antares</span>
         </div>

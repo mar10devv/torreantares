@@ -353,3 +353,14 @@ textarea {
   .loader-respira, .loader-orbita, .loader-barra, .loader-texto, .loader-entrada { animation: none; }
   .loader-brazo { animation: none; opacity: 1; }
 }
+
+/* Logo (PNG blanco): negro en modo claro, blanco en oscuro.
+   CSS plano a propósito: las clases invert / dark:invert-0 de Tailwind 4
+   arman el filtro con variables encadenadas y @property, y Electron 22
+   (Chrome 108, la PC de trabajo) no las aplica. */
+.logo-tema {
+  filter: brightness(0); /* blanco -> negro; el minificador no lo acorta */
+}
+.dark .logo-tema {
+  filter: none;
+}

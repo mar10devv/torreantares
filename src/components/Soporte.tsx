@@ -120,7 +120,7 @@ export default function Soporte({ onVolver }: SoporteProps) {
           style={{ "--delay": "60ms" } as React.CSSProperties}
         >
           <div className="flex items-center gap-3">
-            <img src={logo.src} alt="" className="h-8 w-8 object-contain invert dark:invert-0" />
+            <img src={logo.src} alt="" className="h-8 w-8 object-contain logo-tema" />
             <h2 className="font-display text-3xl leading-none tracking-tight">¿Para qué sirve este sistema?</h2>
           </div>
           <p className="mt-5 text-[15px] leading-relaxed">

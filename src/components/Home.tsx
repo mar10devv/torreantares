@@ -453,7 +453,7 @@ export default function Home() {
                 <img
                   src={logo.src}
                   alt="Torre Antares"
-                  className="h-36 w-36 object-contain invert transition-[filter] duration-300 dark:invert-0"
+                  className="h-36 w-36 object-contain logo-tema transition-[filter] duration-300"
                 />
                 <h1 className="mt-6 font-display text-5xl leading-none tracking-tight">
                   Torre Antares

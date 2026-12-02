@@ -34,7 +34,7 @@
   },
   "devDependencies": {
     "@csstools/postcss-oklab-function": "^5.0.8",
-    "electron": "^22.3.27",
+    "electron": "^45.5.0",
     "electron-builder": "^26.15.3",
     "postcss": "^8.5.26",
     "prettier": "^3.9.5",
@@ -43,15 +43,28 @@
   "build": {
     "appId": "com.torreantares.app",
     "productName": "Torre Antares",
+    "directories": {
+      "output": "release"
+    },
+    "electronDist": "node_modules/electron/dist",
     "files": [
       "main.cjs",
-      "build/icon.ico"
+      "build/icon.ico",
+      "!node_modules/**/*"
     ],
     "win": {
       "target": [
-        "zip"
+        "nsis"
       ],
       "icon": "build/icon.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Torre Antares",
+      "artifactName": "Torre-Antares-Setup-${version}.${ext}"
     }
   }
 }

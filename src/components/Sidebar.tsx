@@ -76,7 +76,7 @@ export default function Sidebar({
       style={{ width: SIDEBAR_ANCHO }}
     >
       <button onClick={onInicio} aria-label="Inicio" className="mb-6 shrink-0">
-        <img src={logo.src} alt="Torre Antares" className="h-8 w-8 object-contain invert dark:invert-0" />
+        <img src={logo.src} alt="Torre Antares" className="h-8 w-8 object-contain logo-tema" />
       </button>
 
       <nav className="flex flex-1 flex-col items-center gap-1.5">
