@@ -86,7 +86,7 @@ export function obtenerTemporada(fecha: string): "verano" | "invierno" {
 
 function obtenerHorario(turno: Turno, temporada: "verano" | "invierno") {
   if (turno === "noche") {
-    return temporada === "verano" ? "20:00 - 02:00" : "20:00 - 01:00";
+    return temporada === "verano" ? "22:00 - 02:00" : "20:00 - 01:00";
   }
   return temporada === "verano" ? "10:00 - 16:00" : "10:00 - 15:00";
 }

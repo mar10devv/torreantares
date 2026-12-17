@@ -75,7 +75,7 @@ export function SinAccesoAdministracionModal({ onClose }: { onClose: () => void 
 /* ---------------------------------------------------------- */
 
 function saludoPara(hora: number) {
-  if (hora < 6) return "Buenas noches";
+  if (hora < 5) return "Buenas noches";
   if (hora < 12) return "Buenos días";
   if (hora < 20) return "Buenas tardes";
   return "Buenas noches";
