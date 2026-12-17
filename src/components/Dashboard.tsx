@@ -23,6 +23,8 @@ interface DashboardProps {
   usuario: Usuario;
   /** Cierra la sesión y vuelve a la selección de usuario. */
   onVolver: () => void;
+  /** Abre la edición de los datos del usuario logueado. */
+  onEditarPerfil: () => void;
   onNavigate: (modulo: string) => void;
   onListo?: () => void;
   /** Datos del día (los carga Home, así los comparte con el menú lateral). */
@@ -89,6 +91,7 @@ function saludoPara(hora: number) {
 export default function Dashboard({
   usuario,
   onVolver,
+  onEditarPerfil,
   onNavigate,
   onListo,
   resumen,
@@ -127,11 +130,19 @@ export default function Dashboard({
         <div className="flex items-center gap-4">
           <ThemeToggle />
           <div className="flex items-center gap-2.5 rounded-full border border-line bg-surface p-1 shadow-soft">
-            <AvatarUsuario nombre={usuario.nombre} tamano={30} />
-            <div className="pr-1 leading-tight">
-              <p className="text-[13px] font-medium">{usuario.nombre}</p>
-              <p className="text-[11px] text-muted">{usuario.cargo}</p>
-            </div>
+            <button
+              onClick={onEditarPerfil}
+              className="group relative flex items-center gap-2.5 rounded-full pr-2 text-left transition hover:bg-bg"
+            >
+              <AvatarUsuario nombre={usuario.nombre} tamano={30} />
+              <span className="block leading-tight">
+                <span className="block text-[13px] font-medium">{usuario.nombre}</span>
+                <span className="block text-[11px] text-muted">{usuario.cargo}</span>
+              </span>
+              <span className="pointer-events-none absolute left-1/2 top-full z-30 mt-3 -translate-x-1/2 whitespace-nowrap rounded-lg bg-fg px-2.5 py-1.5 text-xs font-medium text-bg opacity-0 shadow-lift transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100">
+                Editar mi perfil
+              </span>
+            </button>
             <button
               onClick={onVolver}
               title="Cerrar sesión"

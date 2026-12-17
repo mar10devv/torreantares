@@ -258,6 +258,10 @@ export default function Home() {
     setUsuarios((prev) =>
       prev.map((u, i) => (i === editingIndex ? { ...u, nombre, cargo, gmail, telefono, contrasena, avatar } : u))
     );
+    // Si editó su propio perfil, la sesión abierta también se actualiza.
+    if (editingIndex === indiceUsuarioActivo) {
+      setUsuarioActivo((prev) => prev && { ...prev, nombre, cargo, gmail, telefono, contrasena, avatar });
+    }
     setEditingIndex(null);
   };
 
@@ -280,6 +284,15 @@ export default function Home() {
     if (usuarioABorrarIndex === null) return;
     handleDeleteUser(usuarioABorrarIndex);
     setUsuarioABorrarIndex(null);
+  };
+
+  // Posición del usuario logueado en la lista (-1 si no hay sesión).
+  const indiceUsuarioActivo = usuarioActivo
+    ? usuarios.findIndex((u) => (usuarioActivo.id ? u.id === usuarioActivo.id : u.nombre === usuarioActivo.nombre))
+    : -1;
+
+  const handleEditarPerfil = () => {
+    if (indiceUsuarioActivo >= 0) handleEditUser(indiceUsuarioActivo);
   };
 
   const handleEditUser = (index: number) => {
@@ -456,6 +469,7 @@ export default function Home() {
             <Dashboard
               usuario={usuarioActivo}
               onVolver={handleVolver}
+              onEditarPerfil={handleEditarPerfil}
               onNavigate={handleNavigate}
               onListo={handleListo}
               resumen={resumen}
@@ -527,15 +541,6 @@ export default function Home() {
             </div>
           </main>
 
-          <CreateUserModal
-            isOpen={isModalOpen}
-            onClose={handleCloseModal}
-            onUserCreated={handleUserCreated}
-            onUserUpdated={handleUserUpdated}
-            usuarioEditando={editingIndex !== null ? usuarios[editingIndex] : null}
-            avataresOcupados={avataresOcupados}
-          />
-
           <IngresarPinModal
             usuario={usuarioIntentandoLogin}
             onClose={() => setUsuarioIntentandoLogin(null)}
@@ -543,6 +548,18 @@ export default function Home() {
           />
         </>
       )}
+
+      {/* Sirve para crear/editar desde la selección de usuario (pide clave o
+          PIN) y para "Editar mi perfil" desde el Dashboard (no lo pide). */}
+      <CreateUserModal
+        isOpen={isModalOpen}
+        onClose={handleCloseModal}
+        onUserCreated={handleUserCreated}
+        onUserUpdated={handleUserUpdated}
+        usuarioEditando={editingIndex !== null ? usuarios[editingIndex] : null}
+        perfilPropio={editingIndex !== null && editingIndex === indiceUsuarioActivo}
+        avataresOcupados={avataresOcupados}
+      />
 
       {mostrarSinAcceso && (
         <SinAccesoAdministracionModal onClose={() => setMostrarSinAcceso(false)} />

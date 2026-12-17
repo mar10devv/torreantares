@@ -20,6 +20,8 @@ interface CreateUserModalProps {
   onUserCreated: (usuario: Usuario) => void;
   onUserUpdated: (usuario: Usuario) => void | Promise<void>;
   usuarioEditando: Usuario | null;
+  /** Edita su propio perfil con la sesión iniciada: no se pide el PIN. */
+  perfilPropio?: boolean;
   /** Avatares que ya usa otra persona: { avatar: nombre de quien lo usa }. */
   avataresOcupados?: Record<string, string>;
 }
@@ -36,6 +38,7 @@ export default function CreateUserModal({
   onUserCreated,
   onUserUpdated,
   usuarioEditando,
+  perfilPropio = false,
   avataresOcupados = {},
 }: CreateUserModalProps) {
   const [nombre, setNombre] = useState("");
@@ -88,6 +91,8 @@ export default function CreateUserModal({
   }, [isOpen, usuarioEditando]);
 
   if (!isOpen) return null;
+
+  const mostrarVerificacion = !pinVerificado && !(esEdicion && perfilPropio);
 
   const resetForm = () => {
     setAvatar("");
@@ -143,7 +148,7 @@ export default function CreateUserModal({
   const handleGuardar = async () => {
     // Nadie debería llegar acá sin haber verificado el PIN actual en modo
     // edición, pero lo bloqueamos igual por las dudas.
-    if (!pinVerificado) {
+    if (mostrarVerificacion) {
       setError(esEdicion ? "Primero tenés que verificar el PIN actual." : "Primero tenés que ingresar la clave.");
       return;
     }
@@ -237,7 +242,6 @@ export default function CreateUserModal({
 
   // Modo edición, pero todavía no se verificó el PIN actual: mostramos
   // solo la pantalla de verificación, sin exponer ni permitir tocar nada más.
-  const mostrarVerificacion = !pinVerificado;
 
   const claseCampo =
     "w-full rounded-xl border border-line bg-bg px-4 py-3 text-sm text-fg outline-none transition placeholder:text-subtle focus:border-line-strong";
@@ -258,7 +262,9 @@ export default function CreateUserModal({
                   ? "Verificar PIN"
                   : "Clave requerida"
                 : esEdicion
-                ? "Editar usuario"
+                ? perfilPropio
+                  ? "Editar mi perfil"
+                  : "Editar usuario"
                 : "Nuevo usuario"}
             </h2>
             {esEdicion && <p className="mt-2 text-[13px] text-muted">{usuarioEditando?.nombre}</p>}
