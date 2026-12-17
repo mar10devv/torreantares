@@ -1,13 +1,17 @@
 import { useState, useEffect } from "react";
 import { X, Lock } from "../lib/iconos";
-import { crearUsuarioEnDB } from "../lib/firebase";
+import { crearUsuarioEnDB, obtenerUsuariosDeDB } from "../lib/firebase";
+import AvatarUsuario, { AVATARES } from "./AvatarUsuario";
 
 interface Usuario {
+  id?: string;
   nombre: string;
   cargo: string;
   gmail: string;
   telefono: string;
   contrasena: string;
+  /** Nombre del archivo en src/assets/avatares, o "" = su inicial. */
+  avatar?: string;
 }
 
 interface CreateUserModalProps {
@@ -16,6 +20,8 @@ interface CreateUserModalProps {
   onUserCreated: (usuario: Usuario) => void;
   onUserUpdated: (usuario: Usuario) => void | Promise<void>;
   usuarioEditando: Usuario | null;
+  /** Avatares que ya usa otra persona: { avatar: nombre de quien lo usa }. */
+  avataresOcupados?: Record<string, string>;
 }
 
 // Clave que hay que ingresar para poder crear un usuario nuevo.
@@ -30,14 +36,18 @@ export default function CreateUserModal({
   onUserCreated,
   onUserUpdated,
   usuarioEditando,
+  avataresOcupados = {},
 }: CreateUserModalProps) {
   const [nombre, setNombre] = useState("");
   const [cargo, setCargo] = useState("Recepcionista");
   const [gmail, setGmail] = useState("");
   const [telefono, setTelefono] = useState("");
   const [contrasena, setContrasena] = useState("");
+  const [avatar, setAvatar] = useState("");
   const [error, setError] = useState("");
   const [guardando, setGuardando] = useState(false);
+  // Avatares que se ocuparon desde otra PC con este modal ya abierto.
+  const [ocupadosRecien, setOcupadosRecien] = useState<Record<string, string>>({});
 
   // --- Verificación previa: clave de creación (crear) o PIN actual (editar) ---
   const [pinVerificado, setPinVerificado] = useState(false);
@@ -57,18 +67,21 @@ export default function CreateUserModal({
       setCargo(usuarioEditando.cargo);
       setGmail(usuarioEditando.gmail);
       setTelefono(usuarioEditando.telefono);
+      setAvatar(usuarioEditando.avatar ?? "");
       setContrasena("");
     } else {
       setNombre("");
       setCargo("Recepcionista");
       setGmail("");
       setTelefono("");
+      setAvatar("");
       setContrasena("");
     }
 
     // En modo edición siempre arranca sin verificar, así nadie puede
     // tocar el formulario sin antes confirmar el PIN actual.
     setPinVerificado(false);
+    setOcupadosRecien({});
     setPinVerificacion("");
     setErrorVerificacion("");
     setError("");
@@ -77,6 +90,7 @@ export default function CreateUserModal({
   if (!isOpen) return null;
 
   const resetForm = () => {
+    setAvatar("");
     setNombre("");
     setCargo("Recepcionista");
     setGmail("");
@@ -159,11 +173,34 @@ export default function CreateUserModal({
 
     setError("");
 
+    // La galería ya bloquea los ocupados, pero la lista puede estar vieja si
+    // otra persona eligió recién desde otra PC: se confirma contra la base.
+    if (avatar && avatar !== usuarioEditando?.avatar) {
+      setGuardando(true);
+      try {
+        const actuales = (await obtenerUsuariosDeDB()) as unknown as Usuario[];
+        const dueno = actuales.find((u) => u.avatar === avatar && u.id !== usuarioEditando?.id);
+        if (dueno) {
+          setOcupadosRecien((prev) => ({ ...prev, [avatar]: dueno.nombre }));
+          setAvatar(usuarioEditando?.avatar ?? "");
+          setError(`Ese avatar lo acaba de elegir ${dueno.nombre}. Elegí otro.`);
+          return;
+        }
+      } catch (err) {
+        console.error("Error al verificar el avatar:", err);
+        setError("No se pudo verificar el avatar. Intentá de nuevo.");
+        return;
+      } finally {
+        setGuardando(false);
+      }
+    }
+
     const datosUsuario: Usuario = {
       nombre: nombre.trim(),
       cargo,
       gmail: gmail.trim(),
       telefono: telefono.trim(),
+      avatar,
       contrasena: contrasena.trim()
         ? contrasena
         : (usuarioEditando as Usuario).contrasena,
@@ -210,7 +247,7 @@ export default function CreateUserModal({
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-overlay p-4" onClick={handleClose}>
       <div
         onClick={(e) => e.stopPropagation()}
-        className="aparecer w-full max-w-lg rounded-3xl border border-line bg-surface p-8 text-fg shadow-lift"
+        className="aparecer max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-3xl border border-line bg-surface p-8 text-fg shadow-lift"
       >
         {/* Encabezado */}
         <div className="mb-7 flex items-start justify-between">
@@ -295,6 +332,49 @@ export default function CreateUserModal({
           /* --- Paso 2: formulario completo --- */
           <div className="aparecer">
             <div className="space-y-4">
+              <div>
+                <div className="mb-3 flex items-center gap-4">
+                  <AvatarUsuario nombre={nombre} avatar={avatar} tamano={64} />
+                  <div>
+                    <p className="text-[15px] font-medium tracking-tight">
+                      {avatar ? `Avatar ${avatar.replace("avatar-", "")}` : "Avatar"}
+                    </p>
+                    {avatar ? (
+                      <button
+                        type="button"
+                        onClick={() => setAvatar("")}
+                        className="mt-0.5 text-[13px] text-muted underline underline-offset-2 transition hover:text-fg"
+                      >
+                        Quitar y usar la inicial
+                      </button>
+                    ) : (
+                      <p className="mt-0.5 text-[13px] text-muted">Elegí uno para que te reconozcan.</p>
+                    )}
+                  </div>
+                </div>
+                <div className="grid grid-cols-8 gap-2 rounded-2xl bg-bg p-3">
+                  {AVATARES.map(({ id, url }, i) => {
+                    const ocupadoPor = avataresOcupados[id] ?? ocupadosRecien[id];
+                    const elegido = avatar === id;
+                    return (
+                      <button
+                        key={id}
+                        type="button"
+                        onClick={() => setAvatar(id)}
+                        disabled={!!ocupadoPor && !elegido}
+                        aria-pressed={elegido}
+                        aria-label={`Avatar ${i + 1}`}
+                        title={ocupadoPor ? `Lo usa ${ocupadoPor}` : undefined}
+                        className="rounded-full transition-transform duration-150 enabled:hover:scale-110 disabled:cursor-not-allowed disabled:opacity-25"
+                        style={elegido ? { boxShadow: "0 0 0 2px var(--surface), 0 0 0 4px var(--fg)" } : undefined}
+                      >
+                        <img src={url} alt="" draggable={false} className="block w-full rounded-full" />
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
               <div>
                 <label className={claseEtiqueta}>Nombre del empleado</label>
                 <input

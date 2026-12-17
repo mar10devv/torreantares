@@ -1,10 +1,11 @@
-import { useState, useEffect, useRef, useMemo, lazy, Suspense } from "react";
+import { useState, useEffect, useRef, useMemo, Suspense } from "react";
 import AddUserCard from "./AddUserCard";
 import CreateUserModal from "./CreateUserModal";
 import UserCard from "./UserCard";
 import IngresarPinModal from "./IngresarPinModal";
 import ConfirmarBorradoUsuarioModal from "./ConfirmarBorradoUsuarioModal";
 import Loader from "./Loader";
+import { AvataresContext } from "./AvatarUsuario";
 import ThemeToggle from "./ThemeToggle";
 import logo from "../assets/logo.png";
 import { obtenerUsuariosDeDB, actualizarUsuarioEnDB } from "../lib/firebase";
@@ -18,16 +19,17 @@ import { obtenerUsuariosDeDB, actualizarUsuarioEnDB } from "../lib/firebase";
 import Dashboard, { SinAccesoAdministracionModal } from "./Dashboard";
 import Sidebar from "./Sidebar";
 import Soporte from "./Soporte";
+import { lazySeccion, LimiteError } from "../lib/cargaModulos";
 import { cargarResumen, alertasPorModulo, RESUMEN_VACIO, type Resumen } from "../lib/resumen";
-const Notas = lazy(() => import("./Notas"));
-const Parrilleros = lazy(() => import("./Parrilleros"));
-const Ingresos = lazy(() => import("./Ingresos"));
-const Cocheras = lazy(() => import("./Cocheras"));
-const Ute = lazy(() => import("./Ute"));
-const Administracion = lazy(() => import("./Administracion"));
-const Contactos = lazy(() => import("./Contactos"));
-const PropietariosInquilinos = lazy(() => import("./PropietariosInquilinos"));
-const ControlTag = lazy(() => import("./ControlTag"));
+const Notas = lazySeccion(() => import("./Notas"));
+const Parrilleros = lazySeccion(() => import("./Parrilleros"));
+const Ingresos = lazySeccion(() => import("./Ingresos"));
+const Cocheras = lazySeccion(() => import("./Cocheras"));
+const Ute = lazySeccion(() => import("./Ute"));
+const Administracion = lazySeccion(() => import("./Administracion"));
+const Contactos = lazySeccion(() => import("./Contactos"));
+const PropietariosInquilinos = lazySeccion(() => import("./PropietariosInquilinos"));
+const ControlTag = lazySeccion(() => import("./ControlTag"));
 
 interface Usuario {
   /** id del documento en Firestore (colección "usuarios"). */
@@ -39,6 +41,8 @@ interface Usuario {
   contrasena: string;
   // Opcional: los usuarios viejos de Firestore no lo tienen (= sin acceso).
   accesoAdministracion?: boolean;
+  /** Avatar elegido (archivo de src/assets/avatares). Sin valor = inicial. */
+  avatar?: string;
 }
 
 type Vista =
@@ -248,11 +252,11 @@ export default function Home() {
     const original = usuarios[editingIndex];
     if (!original?.id) throw new Error("El usuario no tiene id de Firestore");
 
-    const { nombre, cargo, gmail, telefono, contrasena } = usuarioActualizado;
-    await actualizarUsuarioEnDB(original.id, { nombre, cargo, gmail, telefono, contrasena });
+    const { nombre, cargo, gmail, telefono, contrasena, avatar } = usuarioActualizado;
+    await actualizarUsuarioEnDB(original.id, { nombre, cargo, gmail, telefono, contrasena, avatar });
 
     setUsuarios((prev) =>
-      prev.map((u, i) => (i === editingIndex ? { ...u, nombre, cargo, gmail, telefono, contrasena } : u))
+      prev.map((u, i) => (i === editingIndex ? { ...u, nombre, cargo, gmail, telefono, contrasena, avatar } : u))
     );
     setEditingIndex(null);
   };
@@ -363,6 +367,24 @@ export default function Home() {
     return copia;
   }, [usuarios]);
 
+  // Avatar de cada usuario por nombre. Arranca con el de la sesión, así el
+  // propio no parpadea mientras se descarga la lista.
+  const avatares = useMemo(() => {
+    const mapa: Record<string, string> = {};
+    if (usuarioActivo?.avatar) mapa[usuarioActivo.nombre] = usuarioActivo.avatar;
+    for (const u of usuarios) mapa[u.nombre] = u.avatar ?? "";
+    return mapa;
+  }, [usuarios, usuarioActivo]);
+
+  // Avatares que no se pueden elegir porque ya los usa otra persona.
+  const avataresOcupados = useMemo(() => {
+    const mapa: Record<string, string> = {};
+    usuarios.forEach((u, i) => {
+      if (u.avatar && i !== editingIndex) mapa[u.avatar] = u.nombre;
+    });
+    return mapa;
+  }, [usuarios, editingIndex]);
+
   // cada pantalla llama a esto cuando ya terminó de cargar sus datos.
   // Si todavía no pasó el tiempo mínimo de reproducción, esperamos
   // lo que falte antes de ocultar el loader.
@@ -381,7 +403,7 @@ export default function Home() {
   };
 
   return (
-    <>
+    <AvataresContext.Provider value={avatares}>
       {/* Se monta una sola vez acá, a nivel raíz de la isla de React */}
       <Loader visible={cargando} mensaje={mensajeCarga} />
 
@@ -408,6 +430,7 @@ export default function Home() {
             onCerrarSesion={handleVolver}
             alertas={alertasPorModulo(resumen)}
           />
+        <LimiteError key={vista} onError={() => setCargando(false)}>
         <Suspense fallback={null}>
           {vista === "notas" ? (
             <Notas usuario={usuarioActivo} onVolver={handleVolverAlDashboard} onListo={handleListo} />
@@ -440,6 +463,7 @@ export default function Home() {
             />
           )}
         </Suspense>
+        </LimiteError>
         </div>
       ) : (
         <>
@@ -509,6 +533,7 @@ export default function Home() {
             onUserCreated={handleUserCreated}
             onUserUpdated={handleUserUpdated}
             usuarioEditando={editingIndex !== null ? usuarios[editingIndex] : null}
+            avataresOcupados={avataresOcupados}
           />
 
           <IngresarPinModal
@@ -528,6 +553,6 @@ export default function Home() {
         onClose={() => setUsuarioABorrarIndex(null)}
         onConfirmar={handleConfirmarBorrado}
       />
-    </>
+    </AvataresContext.Provider>
   );
 }

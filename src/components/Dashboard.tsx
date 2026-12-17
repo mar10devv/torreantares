@@ -6,7 +6,8 @@ import {
 import logo from "../assets/logo.png";
 import ThemeToggle from "./ThemeToggle";
 import NotificacionesChat from "./NotificacionesChat";
-import { MODULOS, COLOR_HEX, tinte, colorParaNombre } from "../lib/modulos";
+import { MODULOS, COLOR_HEX, tinte } from "../lib/modulos";
+import AvatarUsuario from "./AvatarUsuario";
 import type { Resumen } from "../lib/resumen";
 
 interface Usuario {
@@ -126,12 +127,7 @@ export default function Dashboard({
         <div className="flex items-center gap-4">
           <ThemeToggle />
           <div className="flex items-center gap-2.5 rounded-full border border-line bg-surface p-1 shadow-soft">
-            <div
-              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full font-display text-[15px] leading-none text-white"
-              style={{ backgroundColor: colorParaNombre(usuario.nombre) }}
-            >
-              {usuario.nombre.trim().charAt(0).toUpperCase()}
-            </div>
+            <AvatarUsuario nombre={usuario.nombre} tamano={30} />
             <div className="pr-1 leading-tight">
               <p className="text-[13px] font-medium">{usuario.nombre}</p>
               <p className="text-[11px] text-muted">{usuario.cargo}</p>

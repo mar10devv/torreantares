@@ -17,6 +17,7 @@ import {
 } from "../lib/iconos";
 import CreateContactoModal from "./CreateContactoModal";
 import { colorParaNombre } from "../lib/modulos";
+import AvatarUsuario from "./AvatarUsuario";
 import ContactoDetalleModal, { type ContactoDetalle } from "./ContactoDetalleModal";
 import {
   crearContactoEnDB,
@@ -114,6 +115,7 @@ const labelClass = "mb-1 block text-xs font-medium text-muted";
 function FilaContacto({
   nombre,
   colorAvatar,
+  esPersonal = false,
   datos,
   orden,
   onClick,
@@ -124,6 +126,8 @@ function FilaContacto({
 }: {
   nombre: string;
   colorAvatar: string;
+  /** Usuario de la app: muestra el avatar que eligió. */
+  esPersonal?: boolean;
   datos: { icon?: typeof Phone; texto: string }[];
   orden: number;
   onClick: () => void;
@@ -160,12 +164,16 @@ function FilaContacto({
           editable ? "pr-14" : ""
         }`}
       >
-        <div
-          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full font-display text-[20px] leading-none text-white"
-          style={{ backgroundColor: colorAvatar }}
-        >
-          {inicial}
-        </div>
+        {esPersonal ? (
+          <AvatarUsuario nombre={nombre} tamano={44} />
+        ) : (
+          <div
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full font-display text-[20px] leading-none text-white"
+            style={{ backgroundColor: colorAvatar }}
+          >
+            {inicial}
+          </div>
+        )}
 
         <div className="min-w-0 flex-1">
           <p className="truncate text-[15px] font-medium tracking-tight">{nombre}</p>
@@ -273,6 +281,7 @@ interface ItemFijo {
   subtitulo?: string;
   telefono: string;
   email?: string;
+  esPersonal?: boolean;
 }
 
 function ItemFijoCard({
@@ -294,6 +303,7 @@ function ItemFijoCard({
     <FilaContacto
       nombre={item.nombre}
       colorAvatar={color === "emerald" ? colorParaNombre(item.nombre) : "#c08a0c"}
+      esPersonal={item.esPersonal}
       datos={[
         { texto: item.subtitulo ?? "" },
         { icon: Phone, texto: item.telefono },
@@ -566,7 +576,7 @@ export default function Contactos({ usuario, usuarios, onVolver, onListo }: Cont
   // no hace falta cargarlos a mano acá.
   const personalFiltrado = useMemo(() => {
     const items: ItemFijo[] = usuarios
-      .map((u) => ({ nombre: u.nombre, subtitulo: u.cargo, telefono: u.telefono, email: u.gmail }))
+      .map((u) => ({ nombre: u.nombre, subtitulo: u.cargo, telefono: u.telefono, email: u.gmail, esPersonal: true }))
       .sort((a, b) => normalizar(a.nombre).localeCompare(normalizar(b.nombre)));
 
     if (!query) return items;

@@ -38,13 +38,14 @@ function limpiarUndefined(obj) {
 }
 
 // Crea un usuario nuevo en la colección "usuarios"
-export async function crearUsuarioEnDB({ nombre, cargo, gmail, telefono, contrasena }) {
+export async function crearUsuarioEnDB({ nombre, cargo, gmail, telefono, contrasena, avatar }) {
   const docRef = await addDoc(collection(db, "usuarios"), limpiarUndefined({
     nombre,
     cargo,
     gmail,
     telefono,
     contrasena,
+    avatar,
     accesoAdministracion: false,
     fechaCreacion: serverTimestamp(),
   }));

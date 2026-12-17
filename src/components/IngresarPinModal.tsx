@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import { X, Lock } from "../lib/iconos";
+import AvatarUsuario from "./AvatarUsuario";
 
 interface Usuario {
   nombre: string;
@@ -55,9 +56,6 @@ export default function IngresarPinModal({ usuario, onClose, onCoincide }: Ingre
     onClose();
   };
 
-  const color = ["#4f6bed", "#2f9e7a", "#d9743a", "#b05cc9", "#2a9bb5", "#6a5fd6"][
-    usuario.nombre.split("").reduce((acc, c) => acc + c.charCodeAt(0), 0) % 6
-  ];
 
   return (
     <div
@@ -76,12 +74,7 @@ export default function IngresarPinModal({ usuario, onClose, onCoincide }: Ingre
           <X size={16} strokeWidth={1.75} />
         </button>
 
-        <div
-          className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full font-display text-[28px] leading-none text-white"
-          style={{ backgroundColor: color }}
-        >
-          {usuario.nombre.trim().charAt(0).toUpperCase()}
-        </div>
+        <AvatarUsuario nombre={usuario.nombre} tamano={64} className="mx-auto mb-4" />
 
         <h2 className="text-base font-medium tracking-tight text-fg">{usuario.nombre}</h2>
         <p className="mt-1 flex items-center justify-center gap-1.5 text-xs text-muted">

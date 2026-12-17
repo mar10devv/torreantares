@@ -1,10 +1,13 @@
 import { X, Phone, Mail } from "../lib/iconos";
+import AvatarUsuario from "./AvatarUsuario";
 
 export interface ContactoDetalle {
   nombre: string;
   subtitulo?: string;
   telefono?: string;
   email?: string;
+  /** Usuario de la app: muestra el avatar que eligió. */
+  esPersonal?: boolean;
 }
 
 interface ContactoDetalleModalProps {
@@ -44,9 +47,13 @@ export default function ContactoDetalleModal({ contacto, onClose }: ContactoDeta
           <X className="text-fg" size={20} />
         </button>
 
-        <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-bg text-3xl font-bold text-[#4f6bed]">
-          {inicial}
-        </div>
+        {contacto.esPersonal ? (
+          <AvatarUsuario nombre={contacto.nombre} tamano={88} className="mx-auto" />
+        ) : (
+          <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-bg text-3xl font-bold text-[#4f6bed]">
+            {inicial}
+          </div>
+        )}
 
         <h2 className="mt-4 font-display text-[32px] leading-none tracking-tight text-fg">{contacto.nombre}</h2>
         {contacto.subtitulo && <p className="mt-1 text-base text-muted">{contacto.subtitulo}</p>}

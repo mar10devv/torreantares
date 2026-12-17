@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { MessageCircle, ArrowUp, Trash2 } from "../lib/iconos";
 import { colorParaNombre, tinte } from "../lib/modulos";
+import AvatarUsuario from "./AvatarUsuario";
 
 interface Comentario {
   contenido: string;
@@ -28,22 +29,6 @@ interface NoteCardProps {
   esNueva?: boolean;
   puedeBorrar?: boolean;
   onDelete?: () => void;
-}
-
-function Avatar({ nombre, tamano = 36 }: { nombre: string; tamano?: number }) {
-  return (
-    <div
-      className="flex shrink-0 items-center justify-center rounded-full font-display leading-none text-white"
-      style={{
-        width: tamano,
-        height: tamano,
-        fontSize: tamano * 0.5,
-        backgroundColor: colorParaNombre(nombre),
-      }}
-    >
-      {nombre.trim().charAt(0).toUpperCase()}
-    </div>
-  );
 }
 
 // Notas generadas automáticamente (cancelación o ingreso nuevo): se
@@ -155,7 +140,7 @@ export default function NoteCard({
       }`}
     >
       {/* Avatar (o un hueco del mismo ancho, para que la tanda quede alineada) */}
-      {esPrimeraDelGrupo ? <Avatar nombre={nota.autor} /> : <div className="w-9 shrink-0" />}
+      {esPrimeraDelGrupo ? <AvatarUsuario nombre={nota.autor} tamano={36} /> : <div className="w-9 shrink-0" />}
 
       <div
         className={`burbuja-entrar relative max-w-[72%] rounded-[18px] ${esquina} bg-burbuja px-4 pb-2 pt-2.5 ${
@@ -221,7 +206,7 @@ export default function NoteCard({
           <div className="mt-2 flex flex-col gap-2.5 border-t border-line pt-3">
             {nota.comentarios.map((c, index) => (
               <div key={index} className="flex items-start gap-2.5">
-                <Avatar nombre={c.autor} tamano={22} />
+                <AvatarUsuario nombre={c.autor} tamano={24} />
                 <div className="min-w-0 flex-1">
                   <div className="flex items-baseline gap-2">
                     <span className="text-[12.5px] font-medium" style={{ color: colorParaNombre(c.autor) }}>

@@ -1,7 +1,8 @@
 import { LayoutGrid, LogOut } from "../lib/iconos";
 import logo from "../assets/logo.png";
 import ThemeToggle from "./ThemeToggle";
-import { MODULOS, COLOR_HEX, tinte, colorParaNombre } from "../lib/modulos";
+import { MODULOS, COLOR_HEX, tinte } from "../lib/modulos";
+import AvatarUsuario from "./AvatarUsuario";
 
 interface SidebarProps {
   usuario: { nombre: string; cargo: string };
@@ -34,8 +35,6 @@ export default function Sidebar({
   onCerrarSesion,
   alertas = {},
 }: SidebarProps) {
-  const colorUsuario = colorParaNombre(usuario.nombre);
-
   const item = (
     key: string,
     texto: string,
@@ -98,12 +97,7 @@ export default function Sidebar({
       <div className="mt-4 flex shrink-0 flex-col items-center gap-3">
         <ThemeToggle />
         <div className="group relative">
-          <div
-            className="flex h-9 w-9 items-center justify-center rounded-full font-display text-[17px] leading-none text-white"
-            style={{ backgroundColor: colorUsuario }}
-          >
-            {usuario.nombre.trim().charAt(0).toUpperCase()}
-          </div>
+          <AvatarUsuario nombre={usuario.nombre} tamano={36} />
           <Tooltip texto={`${usuario.nombre} · ${usuario.cargo}`} />
         </div>
         <button

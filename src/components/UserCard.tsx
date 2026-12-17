@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect } from "react";
 import { MoreHorizontal, ArrowRight, Pencil, Trash2 } from "../lib/iconos";
+import AvatarUsuario from "./AvatarUsuario";
 
 interface Usuario {
   nombre: string;
@@ -16,17 +17,6 @@ interface UserCardProps {
   onLogin: () => void;
 }
 
-// Cada usuario tiene un color de avatar fijo (según su nombre). Son hex
-// planos usados vía style inline — nada de from-/to- ni "/opacidad" de
-// Tailwind, que generan color-mix() y Chrome 109 (PC de trabajo) los
-// descarta. Tonos apagados para que funcionen igual en claro y oscuro.
-const COLORES_AVATAR = ["#4f6bed", "#2f9e7a", "#d9743a", "#b05cc9", "#2a9bb5", "#6a5fd6"];
-
-function colorParaNombre(nombre: string): string {
-  const hash = nombre.split("").reduce((acc, char) => acc + char.charCodeAt(0), 0);
-  return COLORES_AVATAR[hash % COLORES_AVATAR.length];
-}
-
 export default function UserCard({ usuario, onEdit, onDelete, onLogin }: UserCardProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -40,9 +30,6 @@ export default function UserCard({ usuario, onEdit, onDelete, onLogin }: UserCar
     document.addEventListener("mousedown", handleClickOutside);
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
-
-  const inicial = usuario.nombre.trim().charAt(0).toUpperCase();
-  const color = colorParaNombre(usuario.nombre);
 
   return (
     <div
@@ -91,12 +78,12 @@ export default function UserCard({ usuario, onEdit, onDelete, onLogin }: UserCar
           </div>
         )}
 
-        <div
-          className="flex h-[72px] w-[72px] shrink-0 items-center justify-center rounded-full font-display text-[36px] leading-none text-white transition-transform duration-200 ease-out group-hover:scale-105"
-          style={{ backgroundColor: color, boxShadow: `0 10px 24px -10px ${color}` }}
-        >
-          {inicial}
-        </div>
+        <AvatarUsuario
+          nombre={usuario.nombre}
+          tamano={72}
+          sombra
+          className="transition-transform duration-200 ease-out group-hover:scale-105"
+        />
 
         <div className="flex flex-col items-center gap-0.5 text-center">
           <span className="text-[15px] font-medium leading-tight tracking-tight text-fg">
