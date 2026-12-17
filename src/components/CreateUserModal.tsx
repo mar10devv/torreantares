@@ -20,7 +20,8 @@ interface CreateUserModalProps {
   onUserCreated: (usuario: Usuario) => void;
   onUserUpdated: (usuario: Usuario) => void | Promise<void>;
   usuarioEditando: Usuario | null;
-  /** Edita su propio perfil con la sesión iniciada: no se pide el PIN. */
+  /** Edita su propio perfil con la sesión iniciada: no se pide el PIN para entrar,
+   *  pero sí el actual si quiere cambiarlo (la sesión pudo quedar abierta). */
   perfilPropio?: boolean;
   /** Avatares que ya usa otra persona: { avatar: nombre de quien lo usa }. */
   avataresOcupados?: Record<string, string>;
@@ -47,6 +48,8 @@ export default function CreateUserModal({
   const [telefono, setTelefono] = useState("");
   const [contrasena, setContrasena] = useState("");
   const [avatar, setAvatar] = useState("");
+  // PIN actual, solo para cambiar el PIN desde "Editar mi perfil".
+  const [pinActual, setPinActual] = useState("");
   const [error, setError] = useState("");
   const [guardando, setGuardando] = useState(false);
   // Avatares que se ocuparon desde otra PC con este modal ya abierto.
@@ -85,6 +88,7 @@ export default function CreateUserModal({
     // tocar el formulario sin antes confirmar el PIN actual.
     setPinVerificado(false);
     setOcupadosRecien({});
+    setPinActual("");
     setPinVerificacion("");
     setErrorVerificacion("");
     setError("");
@@ -93,8 +97,10 @@ export default function CreateUserModal({
   if (!isOpen) return null;
 
   const mostrarVerificacion = !pinVerificado && !(esEdicion && perfilPropio);
+  const pidePinActual = esEdicion && !pinVerificado && contrasena !== "";
 
   const resetForm = () => {
+    setPinActual("");
     setAvatar("");
     setNombre("");
     setCargo("Recepcionista");
@@ -173,6 +179,12 @@ export default function CreateUserModal({
 
     if (contrasena.trim() && !/^\d{1,4}$/.test(contrasena)) {
       setError("El PIN debe tener solo números, máximo 4 dígitos.");
+      return;
+    }
+
+    if (pidePinActual && pinActual !== usuarioEditando?.contrasena) {
+      setError(pinActual ? "El PIN actual es incorrecto." : "Para cambiar el PIN, ingresá el actual.");
+      setPinActual("");
       return;
     }
 
@@ -432,6 +444,24 @@ export default function CreateUserModal({
                 />
                 {esEdicion && <p className="mt-2 text-xs text-subtle">Dejalo vacío para mantener el PIN actual.</p>}
               </div>
+
+              {pidePinActual && (
+                <div className="aparecer">
+                  <label className={claseEtiqueta}>PIN actual</label>
+                  <input
+                    type="password"
+                    inputMode="numeric"
+                    autoComplete="off"
+                    value={pinActual}
+                    onChange={(e) => setPinActual(soloDigitos4(e.target.value))}
+                    maxLength={4}
+                    placeholder="••••"
+                    aria-label="PIN actual"
+                    className={`${claseCampo} text-center text-lg tracking-[0.5em]`}
+                  />
+                  <p className="mt-2 text-xs text-subtle">Por seguridad, confirmá el PIN que usás hoy.</p>
+                </div>
+              )}
 
               {error && <p className="text-sm text-err">{error}</p>}
             </div>

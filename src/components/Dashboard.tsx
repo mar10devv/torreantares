@@ -132,15 +132,19 @@ export default function Dashboard({
           <div className="flex items-center gap-2.5 rounded-full border border-line bg-surface p-1 shadow-soft">
             <button
               onClick={onEditarPerfil}
-              className="group relative flex items-center gap-2.5 rounded-full pr-2 text-left transition hover:bg-bg"
+              className="group flex items-center gap-2.5 rounded-full pr-2 text-left transition hover:bg-bg"
             >
               <AvatarUsuario nombre={usuario.nombre} tamano={30} />
-              <span className="block leading-tight">
-                <span className="block text-[13px] font-medium">{usuario.nombre}</span>
-                <span className="block text-[11px] text-muted">{usuario.cargo}</span>
-              </span>
-              <span className="pointer-events-none absolute left-1/2 top-full z-30 mt-3 -translate-x-1/2 whitespace-nowrap rounded-lg bg-fg px-2.5 py-1.5 text-xs font-medium text-bg opacity-0 shadow-lift transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100">
-                Editar mi perfil
+              {/* Los dos textos ocupan la misma celda: al pasar el mouse se
+                  cruzan sin que el botón cambie de ancho. */}
+              <span className="grid items-center leading-tight">
+                <span className="col-start-1 row-start-1 transition-[opacity,translate] duration-200 group-hover:-translate-y-1 group-hover:opacity-0 group-focus-visible:opacity-0">
+                  <span className="block text-[13px] font-medium">{usuario.nombre}</span>
+                  <span className="block text-[11px] text-muted">{usuario.cargo}</span>
+                </span>
+                <span className="col-start-1 row-start-1 translate-y-1 whitespace-nowrap text-[13px] font-medium opacity-0 transition-[opacity,translate] duration-200 group-hover:translate-y-0 group-hover:opacity-100 group-focus-visible:translate-y-0 group-focus-visible:opacity-100">
+                  Editar perfil
+                </span>
               </span>
             </button>
             <button
