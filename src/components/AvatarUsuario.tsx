@@ -17,6 +17,18 @@ export const AVATARES: { id: string; url: string }[] = Object.entries(archivos)
 
 const URL_POR_ID = new Map(AVATARES.map((a) => [a.id, a.url]));
 
+// Descarga la galería de fondo, así al abrir "Editar perfil" ya está lista.
+// Se guardan las referencias para que el navegador no descarte las imágenes.
+const precargadas: HTMLImageElement[] = [];
+export function precargarAvatares() {
+  if (precargadas.length > 0) return;
+  for (const { url } of AVATARES) {
+    const img = new Image();
+    img.src = url;
+    precargadas.push(img);
+  }
+}
+
 // Avatar elegido por cada usuario, por nombre: las notas y comentarios solo
 // guardan el nombre del autor. Lo provee Home con la lista de usuarios.
 export const AvataresContext = createContext<Record<string, string>>({});

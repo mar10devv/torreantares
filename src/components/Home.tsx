@@ -5,7 +5,7 @@ import UserCard from "./UserCard";
 import IngresarPinModal from "./IngresarPinModal";
 import ConfirmarBorradoUsuarioModal from "./ConfirmarBorradoUsuarioModal";
 import Loader from "./Loader";
-import { AvataresContext } from "./AvatarUsuario";
+import { AvataresContext, precargarAvatares } from "./AvatarUsuario";
 import ThemeToggle from "./ThemeToggle";
 import logo from "../assets/logo.png";
 import { obtenerUsuariosDeDB, actualizarUsuarioEnDB } from "../lib/firebase";
@@ -169,8 +169,10 @@ export default function Home() {
     }
   };
 
+  // Los avatares se descargan recién cuando ya están los usuarios, para no
+  // competir con la carga inicial.
   useEffect(() => {
-    cargarUsuarios();
+    cargarUsuarios().then(precargarAvatares);
   }, []);
 
   useEffect(() => {

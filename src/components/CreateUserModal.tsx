@@ -383,10 +383,10 @@ export default function CreateUserModal({
                         aria-pressed={elegido}
                         aria-label={`Avatar ${i + 1}`}
                         title={ocupadoPor ? `Lo usa ${ocupadoPor}` : undefined}
-                        className="rounded-full transition-transform duration-150 enabled:hover:scale-110 disabled:cursor-not-allowed disabled:opacity-25"
+                        className="aspect-square overflow-hidden rounded-full bg-line transition-transform duration-150 enabled:hover:scale-110 disabled:cursor-not-allowed disabled:opacity-25"
                         style={elegido ? { boxShadow: "0 0 0 2px var(--surface), 0 0 0 4px var(--fg)" } : undefined}
                       >
-                        <img src={url} alt="" draggable={false} className="block w-full rounded-full" />
+                        <img src={url} alt="" draggable={false} className="block h-full w-full" />
                       </button>
                     );
                   })}
