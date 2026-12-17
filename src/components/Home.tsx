@@ -132,10 +132,15 @@ export default function Home() {
     }
   });
 
-  const [vista, setVista] = useState<Vista>(() => {
+  const [vistaPedida, setVista] = useState<Vista>(() => {
     if (typeof window === "undefined") return "dashboard";
     return PATH_A_VISTA[window.location.pathname] ?? "dashboard";
   });
+
+  // Única puerta a Administración: sin permiso se muestra el Dashboard, aunque
+  // se haya llegado escribiendo /administracion o con el botón "atrás".
+  const vista: Vista =
+    vistaPedida === "administracion" && !usuarioActivo?.accesoAdministracion ? "dashboard" : vistaPedida;
 
   // --- estado del loader, controlado acá y pasado por props ---
   const [cargando, setCargando] = useState(false);
@@ -187,6 +192,17 @@ export default function Home() {
       cancelado = true;
     };
   }, [usuarioActivo, vista]);
+
+  // El cargo y el permiso de Administración se cambian en la base de datos:
+  // al recargar la app, la sesión abierta toma los valores actuales.
+  useEffect(() => {
+    setUsuarioActivo((prev) => {
+      const actual = prev?.id ? usuarios.find((u) => u.id === prev.id) : undefined;
+      if (!prev || !actual) return prev;
+      if (actual.cargo === prev.cargo && actual.accesoAdministracion === prev.accesoAdministracion) return prev;
+      return { ...prev, cargo: actual.cargo, accesoAdministracion: actual.accesoAdministracion };
+    });
+  }, [usuarios]);
 
   // Si de verdad no hay sesión (no había nada en sessionStorage) y la URL
   // apunta a un módulo protegido, no hay forma de mostrar esa pantalla —
@@ -254,15 +270,16 @@ export default function Home() {
     const original = usuarios[editingIndex];
     if (!original?.id) throw new Error("El usuario no tiene id de Firestore");
 
-    const { nombre, cargo, gmail, telefono, contrasena, avatar } = usuarioActualizado;
-    await actualizarUsuarioEnDB(original.id, { nombre, cargo, gmail, telefono, contrasena, avatar });
+    // El cargo no se toca: solo se cambia desde la base de datos.
+    const { nombre, gmail, telefono, contrasena, avatar } = usuarioActualizado;
+    await actualizarUsuarioEnDB(original.id, { nombre, gmail, telefono, contrasena, avatar });
 
     setUsuarios((prev) =>
-      prev.map((u, i) => (i === editingIndex ? { ...u, nombre, cargo, gmail, telefono, contrasena, avatar } : u))
+      prev.map((u, i) => (i === editingIndex ? { ...u, nombre, gmail, telefono, contrasena, avatar } : u))
     );
     // Si editó su propio perfil, la sesión abierta también se actualiza.
     if (editingIndex === indiceUsuarioActivo) {
-      setUsuarioActivo((prev) => prev && { ...prev, nombre, cargo, gmail, telefono, contrasena, avatar });
+      setUsuarioActivo((prev) => prev && { ...prev, nombre, gmail, telefono, contrasena, avatar });
     }
     setEditingIndex(null);
   };

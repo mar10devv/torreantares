@@ -159,7 +159,7 @@ export default function CreateUserModal({
       return;
     }
 
-    if (!nombre.trim() || !cargo.trim() || !gmail.trim() || !telefono.trim()) {
+    if (!nombre.trim() || (!esEdicion && !cargo.trim()) || !gmail.trim() || !telefono.trim()) {
       setError("Todos los campos son obligatorios.");
       return;
     }
@@ -406,12 +406,23 @@ export default function CreateUserModal({
 
               <div>
                 <label className={claseEtiqueta}>Cargo</label>
-                <select value={cargo} onChange={(e) => setCargo(e.target.value)} className={claseCampo}>
-                  <option value="Recepcionista">Recepcionista</option>
-                  <option value="Administración">Administración</option>
-                  <option value="Limpieza">Limpieza</option>
-                  <option value="Mantenimiento">Mantenimiento</option>
-                </select>
+                {esEdicion ? (
+                  // El cargo se elige solo al crear el usuario. Después se
+                  // cambia únicamente desde la base de datos.
+                  <div className="flex items-center justify-between gap-3 rounded-xl border border-line px-4 py-3 text-sm text-muted">
+                    {cargo}
+                    <span className="flex items-center gap-1.5 text-xs text-subtle">
+                      <Lock size={13} strokeWidth={1.75} /> No se puede cambiar
+                    </span>
+                  </div>
+                ) : (
+                  <select value={cargo} onChange={(e) => setCargo(e.target.value)} className={claseCampo}>
+                    <option value="Recepcionista">Recepcionista</option>
+                    <option value="Administración">Administración</option>
+                    <option value="Limpieza">Limpieza</option>
+                    <option value="Mantenimiento">Mantenimiento</option>
+                  </select>
+                )}
               </div>
 
               <div className="grid grid-cols-2 gap-4">
