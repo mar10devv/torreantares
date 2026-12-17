@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { X, Check, Zap, CarFront, TriangleAlert } from "../lib/iconos";
 import type { Ingreso, Ocupacion, NuevoIngresoData } from "./Ingresos";
-import { PRECIO_UTE, buscarConflictoDeFechas, describirConflicto } from "./Ingresos";
+import { PRECIO_UTE, buscarConflictoAlGuardar, describirConflicto, datosFaltantes } from "./Ingresos";
 import { buscarCochera, UBICACION_LABEL, MENSAJE_SIN_COCHERA, MarcaInput, MARCAS_AUTO } from "./Cocheras";
 import type { Cochera } from "./Cocheras";
 import { buscarResidenteActivo } from "./PropietariosInquilinos";
@@ -212,6 +212,8 @@ interface NewIngresoModalProps {
   usuario: Usuario;
   ingresos: Ingreso[];
   onCrear: (datos: NuevoIngresoData) => Promise<boolean>;
+  /** Si viene, el modal edita este ingreso en vez de crear uno. Montarlo con key={id}. */
+  ingresoInicial?: Ingreso;
 }
 
 const ESTADO_INICIAL = {
@@ -231,10 +233,37 @@ const ESTADO_INICIAL = {
   matricula: "",
 };
 
-export function NewIngresoModal({ isOpen, onClose, usuario, ingresos, onCrear }: NewIngresoModalProps) {
-  const [form, setForm] = useState(ESTADO_INICIAL);
-  const [tomaConsumoUte, setTomaConsumoUte] = useState(false);
-  const [tieneAuto, setTieneAuto] = useState(false);
+function formDesdeIngreso(i: Ingreso): typeof ESTADO_INICIAL {
+  return {
+    fechaIngreso: i.fechaIngreso ?? "",
+    fechaSalida: i.fechaSalida ?? "",
+    nombre: i.nombre ?? "",
+    documento: i.documento ?? "",
+    domicilio: i.domicilio ?? "",
+    codigoPostal: i.codigoPostal ?? "",
+    email: i.email ?? "",
+    telefono: i.telefono ?? "",
+    ciudad: i.ciudad ?? "",
+    apartamento: i.apartamento ?? "",
+    lecturaUteEntrada: i.lecturaUteEntrada !== undefined ? String(i.lecturaUteEntrada) : "",
+    ocupacion: i.ocupacion,
+    auto: i.auto ?? "",
+    matricula: i.matricula ?? "",
+  };
+}
+
+export function NewIngresoModal({
+  isOpen,
+  onClose,
+  usuario,
+  ingresos,
+  onCrear,
+  ingresoInicial,
+}: NewIngresoModalProps) {
+  const esEdicion = !!ingresoInicial;
+  const [form, setForm] = useState(() => (ingresoInicial ? formDesdeIngreso(ingresoInicial) : ESTADO_INICIAL));
+  const [tomaConsumoUte, setTomaConsumoUte] = useState(ingresoInicial?.tomaConsumoUte ?? false);
+  const [tieneAuto, setTieneAuto] = useState(!!(ingresoInicial?.auto || ingresoInicial?.matricula));
   const [enviando, setEnviando] = useState(false);
 
   // Estado del autocompletado al elegir "Propietario": buscando (mientras
@@ -266,6 +295,8 @@ export function NewIngresoModal({ isOpen, onClose, usuario, ingresos, onCrear }:
   // debounce para no disparar una consulta por cada tecla mientras se
   // escribe el depto.
   useEffect(() => {
+    // Al editar no se autocompleta: pisaría los datos ya cargados.
+    if (esEdicion) return;
     if (form.ocupacion !== "propietario") {
       setPropietarioEncontrado(null);
       return;
@@ -321,13 +352,29 @@ export function NewIngresoModal({ isOpen, onClose, usuario, ingresos, onCrear }:
   // ingreso — no hace falta esperar a salir del campo ni a confirmar.
   const conflicto =
     form.apartamento.trim() !== "" && form.fechaIngreso
-      ? buscarConflictoDeFechas(
+      ? buscarConflictoAlGuardar(
           ingresos,
-          form.apartamento.trim(),
-          form.fechaIngreso,
-          sinFechaSalidaFija ? "" : form.fechaSalida
+          {
+            apartamento: form.apartamento.trim(),
+            fechaIngreso: form.fechaIngreso,
+            fechaSalida: sinFechaSalidaFija ? "" : form.fechaSalida,
+          },
+          ingresoInicial
         )
       : undefined;
+
+  const salidaAntesDeEntrada =
+    !sinFechaSalidaFija && !!form.fechaSalida && !!form.fechaIngreso && form.fechaSalida < form.fechaIngreso;
+
+  // Una reserva a futuro (avisan por teléfono y mandan los datos después) o
+  // una edición se pueden guardar con lo mínimo: depto, fechas y nombre. Si
+  // la persona entra hoy, se siguen pidiendo todos los datos.
+  const aceptaDatosPendientes = esEdicion || form.fechaIngreso > hoyISO();
+  const pendientes = datosFaltantes(form);
+  // Para quien entra hoy se exige lo mismo que siempre: que no haya vacíos.
+  const hayVacios = [form.documento, form.domicilio, form.codigoPostal, form.ciudad, form.email, form.telefono].some(
+    (valor) => !valor.trim()
+  );
 
   const set = (campo: keyof typeof ESTADO_INICIAL, valor: string) =>
     setForm((prev) => ({ ...prev, [campo]: valor }));
@@ -339,7 +386,8 @@ export function NewIngresoModal({ isOpen, onClose, usuario, ingresos, onCrear }:
       valor.trim() !== "" ? "border-ok-line bg-ok-soft" : "border-line bg-bg"
     }`;
 
-  // Todos los campos son obligatorios EXCEPTO auto/matrícula (no todos los
+  // Todos los campos son obligatorios (salvo en reservas a futuro y
+  // ediciones, ver aceptaDatosPendientes) EXCEPTO auto/matrícula (no todos los
   // inquilinos tienen auto), la lectura de UTE (se puede cargar después),
   // y la fecha de salida cuando es propietario o inquilino anual (no hay
   // una fecha fija que registrar acá). Tampoco se deja confirmar si el
@@ -348,14 +396,10 @@ export function NewIngresoModal({ isOpen, onClose, usuario, ingresos, onCrear }:
     !conflicto &&
     form.fechaIngreso.trim() !== "" &&
     (sinFechaSalidaFija || form.fechaSalida.trim() !== "") &&
+    !salidaAntesDeEntrada &&
     form.nombre.trim() !== "" &&
-    form.documento.trim() !== "" &&
-    form.codigoPostal.trim() !== "" &&
-    form.domicilio.trim() !== "" &&
-    form.ciudad.trim() !== "" &&
-    form.email.trim() !== "" &&
-    form.telefono.trim() !== "" &&
-    form.apartamento.trim() !== "";
+    form.apartamento.trim() !== "" &&
+    (aceptaDatosPendientes || !hayVacios);
 
   const handleClose = () => {
     if (enviando) return;
@@ -369,12 +413,7 @@ export function NewIngresoModal({ isOpen, onClose, usuario, ingresos, onCrear }:
   const handleSubmit = async () => {
     const faltantes: string[] = [];
     if (!form.nombre.trim()) faltantes.push("Nombre y apellido");
-    if (!form.documento.trim()) faltantes.push("Documento de identidad");
-    if (!form.domicilio.trim()) faltantes.push("Domicilio");
-    if (!form.codigoPostal.trim()) faltantes.push("Código postal");
-    if (!form.ciudad.trim()) faltantes.push("Ciudad");
-    if (!form.email.trim()) faltantes.push("Email");
-    if (!form.telefono.trim()) faltantes.push("Teléfono");
+    if (!aceptaDatosPendientes && hayVacios) faltantes.push(...pendientes);
     if (!form.apartamento.trim()) faltantes.push("Apartamento");
     if (!form.fechaIngreso) faltantes.push("Fecha de ingreso");
     if (!sinFechaSalidaFija && !form.fechaSalida) faltantes.push("Fecha de salida");
@@ -444,7 +483,9 @@ export function NewIngresoModal({ isOpen, onClose, usuario, ingresos, onCrear }:
         className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-3xl border border-line bg-surface p-6 text-fg shadow-lift aparecer sm:p-8"
       >
         <div className="mb-6 flex items-start justify-between">
-          <h2 className="font-display text-[32px] leading-none tracking-tight text-fg">Nuevo ingreso</h2>
+          <h2 className="font-display text-[32px] leading-none tracking-tight text-fg">
+            {esEdicion ? "Editar ingreso" : "Nuevo ingreso"}
+          </h2>
           <button onClick={handleClose} className="rounded-full p-2 transition hover:bg-bg">
             <X className="text-fg" size={20} />
           </button>
@@ -482,14 +523,16 @@ export function NewIngresoModal({ isOpen, onClose, usuario, ingresos, onCrear }:
                 <option value="inquilino_anual" className="bg-fg text-bg">Inquilino anual</option>
                 <option value="invitado" className="bg-fg text-bg">Invitado</option>
                 <option value="propietario" className="bg-fg text-bg">Propietario</option>
-                <option value="propietario_nuevo" className="bg-fg text-bg">Propietario nuevo</option>
+                {!esEdicion && (
+                  <option value="propietario_nuevo" className="bg-fg text-bg">Propietario nuevo</option>
+                )}
               </select>
             </div>
           </div>
 
           {form.apartamento.trim() !== "" && <EstadoDeptoAviso conflicto={conflicto} />}
 
-          {form.ocupacion === "propietario" && (
+          {form.ocupacion === "propietario" && !esEdicion && (
             <AvisoAutocompletadoPropietario
               buscando={buscandoPropietario}
               encontrado={propietarioEncontrado}
@@ -528,6 +571,10 @@ export function NewIngresoModal({ isOpen, onClose, usuario, ingresos, onCrear }:
               </div>
             )}
           </div>
+
+          {salidaAntesDeEntrada && (
+            <p className="-mt-2 text-xs text-err">La fecha de salida es anterior a la de ingreso.</p>
+          )}
 
           {/* Datos del inquilino/propietario */}
           <div>
@@ -677,8 +724,25 @@ export function NewIngresoModal({ isOpen, onClose, usuario, ingresos, onCrear }:
             )}
           </div>
 
+          {aceptaDatosPendientes && pendientes.length > 0 && (
+            <div className="flex items-start gap-2 rounded-lg border border-warn-line bg-warn-soft px-3 py-2.5 text-xs leading-relaxed text-warn">
+              <TriangleAlert size={14} className="mt-0.5 shrink-0" />
+              <span>
+                Podés guardar igual y completar después. Falta: {pendientes.join(", ").toLowerCase()}.
+              </span>
+            </div>
+          )}
+
           <p className="text-xs text-subtle">
-            Firma del funcionario: <span className="text-fg">{usuario.nombre}</span> · se registra al confirmar
+            {esEdicion ? (
+              <>
+                Registrado por <span className="text-fg">{ingresoInicial.autor}</span>
+              </>
+            ) : (
+              <>
+                Firma del funcionario: <span className="text-fg">{usuario.nombre}</span> · se registra al confirmar
+              </>
+            )}
           </p>
 
           <div className="mt-2 flex gap-2">
@@ -695,7 +759,7 @@ export function NewIngresoModal({ isOpen, onClose, usuario, ingresos, onCrear }:
               className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-fg px-3 py-2.5 text-sm font-medium text-bg transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-30 disabled:text-subtle "
             >
               <Check size={16} />
-              {enviando ? "Guardando…" : "Confirmar ingreso"}
+              {enviando ? "Guardando…" : esEdicion ? "Guardar cambios" : "Confirmar ingreso"}
             </button>
           </div>
         </div>

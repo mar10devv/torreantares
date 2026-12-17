@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from "react";
-import { ArrowLeft, Plus, User, Car, Phone, Mail, MapPin, Zap, AlertTriangle, X } from "../lib/iconos";
+import { ArrowLeft, Plus, User, Car, Phone, Mail, MapPin, Zap, AlertTriangle, Pencil, X } from "../lib/iconos";
 import { NewIngresoModal, FinalizarIngresoModal, CocheraAvisoModal, CompletarLecturaUteModal } from "./IngresoModals";
 import { normalizarMatricula, type Vehiculo } from "./Cocheras";
 import type { Contacto } from "./Contactos";
@@ -9,8 +9,10 @@ import {
   crearIngresoEnDB,
   obtenerIngresosDeDB,
   actualizarIngresoEnDB,
+  editarIngresoEnDB,
   crearNotaEnDB,
   crearContactoEnDB,
+  actualizarContactoEnDB,
   eliminarContactoEnDB,
   crearVehiculoEnDB,
   eliminarVehiculoEnDB,
@@ -167,6 +169,47 @@ export function buscarConflictoDeFechas(
   );
 }
 
+// Conflicto al guardar, sea alta o edición. Al editar, la estadía no choca
+// consigo misma, y si no cambiaron depto ni fechas no se revisa: completar
+// un teléfono no puede quedar trabado por un choque que ya existía.
+export function buscarConflictoAlGuardar(
+  ingresos: Ingreso[],
+  datos: Pick<Ingreso, "apartamento" | "fechaIngreso" | "fechaSalida">,
+  original?: Ingreso
+): Ingreso | undefined {
+  if (
+    original &&
+    original.apartamento === datos.apartamento &&
+    original.fechaIngreso === datos.fechaIngreso &&
+    (original.fechaSalida ?? "") === datos.fechaSalida
+  ) {
+    return undefined;
+  }
+  return buscarConflictoDeFechas(
+    ingresos.filter((i) => i.id !== original?.id),
+    datos.apartamento,
+    datos.fechaIngreso,
+    datos.fechaSalida
+  );
+}
+
+// Datos personales que todavía no se cargaron (reservas por teléfono). Un
+// relleno sin letras ni números (recepción usaba "." para poder guardar)
+// también cuenta como faltante.
+export function datosFaltantes(
+  i: Partial<Pick<Ingreso, "documento" | "domicilio" | "codigoPostal" | "ciudad" | "email" | "telefono">>
+): string[] {
+  const campos = [
+    ["Documento de identidad", i.documento],
+    ["Domicilio", i.domicilio],
+    ["Código postal", i.codigoPostal],
+    ["Ciudad", i.ciudad],
+    ["Email", i.email],
+    ["Teléfono", i.telefono],
+  ] as const;
+  return campos.filter(([, valor]) => !/[\p{L}\p{N}]/u.test(valor ?? "")).map(([etiqueta]) => etiqueta);
+}
+
 // Texto para avisar con qué estadía choca una reserva nueva.
 export function describirConflicto(conflicto: Ingreso) {
   return conflicto.fechaSalida
@@ -211,15 +254,18 @@ function ErrorIngresoModal({ mensaje, onClose }: { mensaje: string; onClose: () 
 function IngresoCard({
   ingreso,
   orden,
+  onEditar,
   onFinalizar,
   onCompletarUte,
 }: {
   ingreso: Ingreso;
   orden: number;
+  onEditar: (ingreso: Ingreso) => void;
   onFinalizar: (ingreso: Ingreso) => void;
   onCompletarUte: (ingreso: Ingreso) => void;
 }) {
   const faltaLecturaEntrada = ingreso.tomaConsumoUte && ingreso.lecturaUteEntrada === undefined;
+  const faltantes = ingreso.finalizado ? [] : datosFaltantes(ingreso);
 
   // !!ingreso.fechaSalida evita que un propietario o inquilino anual (que
   // pueden no tener fecha de salida) se marquen como "vencidos" para
@@ -336,6 +382,13 @@ function IngresoCard({
         </div>
       )}
 
+      {faltantes.length > 0 && (
+        <div className="flex items-start gap-2 rounded-xl bg-warn-soft px-3.5 py-2.5 text-[13px] leading-snug text-warn">
+          <AlertTriangle size={15} strokeWidth={1.75} className="mt-px shrink-0" />
+          Faltan datos: {faltantes.join(", ").toLowerCase()}.
+        </div>
+      )}
+
       {/* Pie: firma + acciones */}
       <div className="flex items-center justify-between gap-3 border-t border-line pt-4">
         <p className="text-[12px] text-subtle">
@@ -349,7 +402,14 @@ function IngresoCard({
         </p>
 
         {!ingreso.finalizado && (
-          <div className="flex shrink-0 gap-2">
+          <div className="flex shrink-0 flex-wrap justify-end gap-2">
+            <button
+              onClick={() => onEditar(ingreso)}
+              className="flex items-center gap-1.5 rounded-full border border-line px-4 py-2 text-[13px] font-medium text-fg transition hover:bg-bg"
+            >
+              <Pencil size={14} strokeWidth={1.75} />
+              Editar
+            </button>
             {!ingreso.cancelado && faltaLecturaEntrada && (
               <button
                 onClick={() => onCompletarUte(ingreso)}
@@ -378,6 +438,7 @@ export default function Ingresos({ usuario, onVolver, onListo }: IngresosProps) 
   const [tab, setTab] = useState<"grilla" | "activos" | "finalizados">("grilla");
   const [modalNuevoAbierto, setModalNuevoAbierto] = useState(false);
   const [ingresoAFinalizar, setIngresoAFinalizar] = useState<Ingreso | null>(null);
+  const [ingresoAEditar, setIngresoAEditar] = useState<Ingreso | null>(null);
   const [ingresoParaAvisoCochera, setIngresoParaAvisoCochera] = useState<Ingreso | null>(null);
   const [ingresoParaCompletarUte, setIngresoParaCompletarUte] = useState<Ingreso | null>(null);
   const [error, setError] = useState("");
@@ -435,6 +496,10 @@ export default function Ingresos({ usuario, onVolver, onListo }: IngresosProps) 
     setModalNuevoAbierto(true);
   };
 
+  const handleAbrirEditar = (ingreso: Ingreso) => {
+    setIngresoSeleccionado(null);
+    setIngresoAEditar(ingreso);
+  };
   const handleAbrirFinalizar = (ingreso: Ingreso) => {
     setIngresoSeleccionado(null);
     setIngresoAFinalizar(ingreso);
@@ -481,8 +546,9 @@ export default function Ingresos({ usuario, onVolver, onListo }: IngresosProps) 
       const [vehiculos, contactos] = await Promise.all([obtenerVehiculosDeDB(), obtenerContactosDeDB()]);
 
       const vehiculosABorrar = (vehiculos as (Vehiculo & { residenteId?: string })[]).filter((v) => {
+        if (protegidos.has(v.id)) return false; // lo usa otra reserva de la misma persona
         if (v.id === ingreso.vehiculoRegistradoId) return true;
-        if (protegidos.has(v.id) || v.residenteId || (v.apartamento ?? "").trim() !== depto) return false;
+        if (v.residenteId || (v.apartamento ?? "").trim() !== depto) return false;
         const mismaMatricula = !!matriculaHuesped && normalizarMatricula(v.matricula || v.matriculaOriginal || "") === matriculaHuesped;
         const mismoNombre = !!nombreHuesped && normalizarTexto(`${v.nombre} ${v.apellido}`) === nombreHuesped;
         return mismaMatricula || mismoNombre;
@@ -523,8 +589,9 @@ export default function Ingresos({ usuario, onVolver, onListo }: IngresosProps) 
         tipo: "propietario" as const,
         nombre: nombrePila || nuevoIngreso.nombre,
         apellido,
-        telefono: nuevoIngreso.telefono,
-        email: nuevoIngreso.email,
+        // Si la reserva se cargó sin estos datos, no se pisan los que ya había.
+        telefono: nuevoIngreso.telefono || existente?.telefono || "",
+        email: nuevoIngreso.email || existente?.email || "",
         fechaInicio: existente?.fechaInicio ?? nuevoIngreso.fechaIngreso,
         activo: true,
         autor: usuario.nombre,
@@ -542,19 +609,141 @@ export default function Ingresos({ usuario, onVolver, onListo }: IngresosProps) 
     }
   };
 
-  const handleCrearIngreso = async (datos: NuevoIngresoData): Promise<boolean> => {
-    setErrorCreacion(null);
+  // Avisa si las fechas chocan con otra estadía. Devuelve true si hay choque.
+  const avisarConflicto = (datos: NuevoIngresoData, original?: Ingreso): boolean => {
+    const conflicto = buscarConflictoAlGuardar(ingresos, datos, original);
+    if (!conflicto) return false;
+    setErrorCreacion(
+      `Esas fechas se pisan con otra estadía del depto ${datos.apartamento}: ${describirConflicto(conflicto)}.` +
+        (conflicto.fechaSalida
+          ? " Elegí fechas que no se superpongan (puede entrar el mismo día que el otro sale)."
+          : " Primero hay que finalizar esa estadía desde la lista de ingresos activos.")
+    );
+    return true;
+  };
 
-    const conflicto = buscarConflictoDeFechas(ingresos, datos.apartamento, datos.fechaIngreso, datos.fechaSalida);
-    if (conflicto) {
-      setErrorCreacion(
-        `Esas fechas se pisan con otra estadía del depto ${datos.apartamento}: ${describirConflicto(conflicto)}.` +
-          (conflicto.fechaSalida
-            ? " Elegí fechas que no se superpongan (puede entrar el mismo día que el otro sale)."
-            : " Primero hay que finalizar esa estadía desde la lista de ingresos activos.")
-      );
+  // Deja el auto de Cocheras al día con lo que se editó y devuelve el id que
+  // queda vinculado al ingreso (undefined = ninguno).
+  const sincronizarVehiculoEditado = async (
+    original: Ingreso,
+    datos: NuevoIngresoData
+  ): Promise<string | undefined> => {
+    const vehiculos = (await obtenerVehiculosDeDB()) as (Vehiculo & { residenteId?: string })[];
+    // Si otra reserva activa usa el mismo auto, no se modifica ni se borra.
+    const compartido = ingresos.some(
+      (i) =>
+        i.id !== original.id &&
+        !i.finalizado &&
+        !i.cancelado &&
+        !!original.vehiculoRegistradoId &&
+        i.vehiculoRegistradoId === original.vehiculoRegistradoId
+    );
+    const vinculado = compartido ? undefined : vehiculos.find((v) => v.id === original.vehiculoRegistradoId);
+    const matricula = normalizarMatricula(datos.matricula ?? "");
+
+    if (!matricula) {
+      // Ya no tiene auto. El de un propietario queda guardado en Cocheras.
+      if (vinculado && original.ocupacion !== "propietario") await eliminarVehiculoEnDB(vinculado.id);
+      return undefined;
+    }
+
+    const { nombre, apellido } = separarNombreApellido(datos.nombre);
+    const datosVehiculo = {
+      matriculaOriginal: (datos.matricula ?? "").trim().toUpperCase(),
+      matricula,
+      nombre: nombre || datos.nombre,
+      apellido,
+      apartamento: datos.apartamento,
+      telefono: datos.telefono,
+      correo: datos.email,
+      ...(datos.auto ? { marca: datos.auto } : {}),
+    };
+
+    // Puede que esa matrícula ya esté cargada para el depto (a mano, o de un
+    // propietario): se usa ese registro en vez de duplicarlo.
+    const otro = vehiculos.find(
+      (v) =>
+        v.id !== vinculado?.id &&
+        normalizarMatricula(v.matricula || v.matriculaOriginal || "") === matricula &&
+        (v.apartamento ?? "").trim() === datos.apartamento.trim()
+    );
+    if (otro) {
+      if (vinculado && original.ocupacion !== "propietario") await eliminarVehiculoEnDB(vinculado.id);
+      if (otro.residenteId) return undefined;
+      await actualizarVehiculoEnDB(otro.id, datosVehiculo);
+      return otro.id;
+    }
+    if (vinculado) {
+      await actualizarVehiculoEnDB(vinculado.id, datosVehiculo);
+      return vinculado.id;
+    }
+    return crearVehiculoEnDB({
+      tipo: "auto",
+      marca: "",
+      ...datosVehiculo,
+      autor: usuario.nombre,
+      fechaCreacion: new Date().toISOString(),
+    });
+  };
+
+  const handleEditarIngreso = async (original: Ingreso, datos: NuevoIngresoData): Promise<boolean> => {
+    setErrorCreacion(null);
+    if (avisarConflicto(datos, original)) return false;
+
+    try {
+      await editarIngresoEnDB(original.id, datos);
+    } catch (err) {
+      console.error("Error al editar el ingreso en Firestore:", err);
+      setErrorCreacion("No se pudieron guardar los cambios. Revisá tu conexión e intentá de nuevo.");
       return false;
     }
+
+    // El ingreso ya quedó guardado: lo que sigue actualiza los registros que
+    // dependen de él. Si algo falla se avisa, pero no se pierde la edición.
+    const { nombre: nombrePila, apellido } = separarNombreApellido(datos.nombre);
+    try {
+      if (original.contactoRegistradoId) {
+        const contactos = (await obtenerContactosDeDB()) as Contacto[];
+        // Si alguien borró el contacto a mano, no se vuelve a crear.
+        if (contactos.some((c) => c.id === original.contactoRegistradoId)) {
+          await actualizarContactoEnDB(original.contactoRegistradoId, {
+            nombre: nombrePila || datos.nombre,
+            apellido,
+            apartamento: datos.apartamento,
+            email: datos.email,
+            telefono: datos.telefono,
+          });
+        }
+      }
+
+      const vehiculoRegistradoId = await sincronizarVehiculoEditado(original, datos);
+      if (vehiculoRegistradoId !== original.vehiculoRegistradoId) {
+        await editarIngresoEnDB(original.id, { vehiculoRegistradoId });
+      }
+
+      if (datos.ocupacion === "propietario") {
+        await sincronizarPropietarioEnRegistro({ ...original, ...datos }, nombrePila, apellido);
+      }
+    } catch (err) {
+      console.error("Error al actualizar contacto/vehículo del ingreso editado:", err);
+      setErrorCreacion(
+        "El ingreso se guardó, pero no se pudo actualizar su contacto o su auto en Cocheras. Revisalos a mano."
+      );
+    }
+
+    try {
+      await cargarIngresos();
+    } catch (err) {
+      console.error("Error al recargar ingresos:", err);
+      setError("Los cambios se guardaron, pero no se pudo actualizar la lista. Recargá la página.");
+    }
+    setIngresoAEditar(null);
+    return true;
+  };
+
+  const handleCrearIngreso = async (datos: NuevoIngresoData): Promise<boolean> => {
+    setErrorCreacion(null);
+    if (avisarConflicto(datos)) return false;
 
     const { nombre: nombrePila, apellido } = separarNombreApellido(datos.nombre);
 
@@ -830,6 +1019,7 @@ export default function Ingresos({ usuario, onVolver, onListo }: IngresosProps) 
                 key={ingreso.id}
                 ingreso={ingreso}
                 orden={i}
+                onEditar={handleAbrirEditar}
                 onFinalizar={handleAbrirFinalizar}
                 onCompletarUte={handleAbrirCompletarUte}
               />
@@ -845,6 +1035,18 @@ export default function Ingresos({ usuario, onVolver, onListo }: IngresosProps) 
         ingresos={ingresos}
         onCrear={handleCrearIngreso}
       />
+
+      {ingresoAEditar && (
+        <NewIngresoModal
+          key={ingresoAEditar.id}
+          isOpen
+          ingresoInicial={ingresoAEditar}
+          onClose={() => setIngresoAEditar(null)}
+          usuario={usuario}
+          ingresos={ingresos}
+          onCrear={(datos) => handleEditarIngreso(ingresoAEditar, datos)}
+        />
+      )}
 
       <FinalizarIngresoModal
         ingreso={ingresoAFinalizar}
@@ -880,6 +1082,7 @@ export default function Ingresos({ usuario, onVolver, onListo }: IngresosProps) 
             <IngresoCard
               ingreso={ingresoSeleccionado}
               orden={0}
+              onEditar={handleAbrirEditar}
               onFinalizar={handleAbrirFinalizar}
               onCompletarUte={handleAbrirCompletarUte}
             />

@@ -11,6 +11,7 @@ import {
   serverTimestamp,
   query,
   where,
+  deleteField,
   orderBy,
   runTransaction,
 } from "firebase/firestore";
@@ -336,6 +337,16 @@ export async function obtenerIngresosDeDB() {
 export async function actualizarIngresoEnDB(ingresoId, cambios) {
   const ingresoRef = doc(db, "ingresos", ingresoId);
   await updateDoc(ingresoRef, limpiarUndefined(cambios));
+}
+
+// Guarda la edición completa de un ingreso. A diferencia de
+// actualizarIngresoEnDB, un campo en undefined se BORRA del documento (ej:
+// se destildó "Tiene auto"); si no, quedaría guardado el valor viejo.
+export async function editarIngresoEnDB(ingresoId, datos) {
+  const cambios = Object.fromEntries(
+    Object.entries(datos).map(([campo, valor]) => [campo, valor === undefined ? deleteField() : valor])
+  );
+  await updateDoc(doc(db, "ingresos", ingresoId), cambios);
 }
 
 // Crea un contacto nuevo en la colección "contactos"
