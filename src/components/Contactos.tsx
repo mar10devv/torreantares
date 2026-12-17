@@ -35,6 +35,7 @@ interface Usuario {
   gmail: string;
   telefono: string;
   contrasena: string;
+  accesoAdministracion?: boolean;
 }
 
 export interface Contacto {
@@ -149,6 +150,7 @@ function FilaContacto({
 
   return (
     <div
+      ref={menuRef}
       className="aparecer group/fila relative"
       style={{ "--delay": `${Math.min(orden * 20, 400)}ms` } as React.CSSProperties}
     >
@@ -188,18 +190,17 @@ function FilaContacto({
               setMenuAbierto((prev) => !prev);
             }}
             aria-label="Opciones"
-            className={`absolute right-3 top-1/2 -translate-y-1/2 rounded-full p-2 text-subtle transition hover:bg-bg hover:text-fg ${
+            className={`absolute right-2.5 top-2.5 flex h-8 w-8 items-center justify-center rounded-full border border-line-strong bg-bg text-fg shadow-soft transition hover:bg-fg hover:text-bg ${
               menuAbierto ? "opacity-100" : "opacity-0 group-hover/fila:opacity-100 focus:opacity-100"
             }`}
           >
-            <MoreHorizontal size={18} strokeWidth={1.75} />
+            <MoreHorizontal size={20} strokeWidth={2.5} />
           </button>
 
           {menuAbierto && (
             <div
-              ref={menuRef}
               onClick={(e) => e.stopPropagation()}
-              className="aparecer absolute right-3 top-[calc(50%+22px)] z-20 w-48 overflow-hidden rounded-xl border border-line bg-surface p-1 shadow-lift"
+              className="aparecer absolute right-2.5 top-12 z-20 w-48 overflow-hidden rounded-xl border border-line bg-surface p-1 shadow-lift"
             >
               {onEditar && (
                 <button
@@ -244,7 +245,7 @@ function ContactoCard({
   orden: number;
   onClick: () => void;
   onEditar: () => void;
-  onEliminar: () => void;
+  onEliminar?: () => void;
 }) {
   return (
     <FilaContacto
@@ -430,6 +431,8 @@ function ServicioModal({
 }
 
 export default function Contactos({ usuario, usuarios, onVolver, onListo }: ContactosProps) {
+  // Todos pueden editar; eliminar es solo para administradores.
+  const esAdmin = usuario.accesoAdministracion === true;
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [contactoEditando, setContactoEditando] = useState<Contacto | null>(null);
   const [busqueda, setBusqueda] = useState("");
@@ -507,6 +510,7 @@ export default function Contactos({ usuario, usuarios, onVolver, onListo }: Cont
   };
 
   const handleEliminarContacto = async (contacto: Contacto) => {
+    if (!esAdmin) return;
     const confirmado = window.confirm(
       `¿Seguro que querés eliminar a ${contacto.nombre} ${contacto.apellido} de los contactos?`
     );
@@ -544,6 +548,7 @@ export default function Contactos({ usuario, usuarios, onVolver, onListo }: Cont
   };
 
   const handleEliminarServicio = async (servicio: ServicioTercero) => {
+    if (!esAdmin) return;
     const confirmado = window.confirm(`¿Seguro que querés eliminar "${servicio.nombre}" de los servicios?`);
     if (!confirmado) return;
     try {
@@ -722,7 +727,7 @@ export default function Contactos({ usuario, usuarios, onVolver, onListo }: Cont
                       orden={orden++}
                       onClick={() => setSeleccionado(item)}
                       onEditar={() => setServicioEditando(item)}
-                      onEliminar={() => handleEliminarServicio(item)}
+                      onEliminar={esAdmin ? () => handleEliminarServicio(item) : undefined}
                     />
                   ))}
                 </div>
@@ -754,7 +759,7 @@ export default function Contactos({ usuario, usuarios, onVolver, onListo }: Cont
                               })
                             }
                             onEditar={() => setContactoEditando(contacto)}
-                            onEliminar={() => handleEliminarContacto(contacto)}
+                            onEliminar={esAdmin ? () => handleEliminarContacto(contacto) : undefined}
                           />
                         ))}
                       </div>
