@@ -21,6 +21,17 @@ const URL_POR_ID = new Map(AVATARES.map((a) => [a.id, a.url]));
 // guardan el nombre del autor. Lo provee Home con la lista de usuarios.
 export const AvataresContext = createContext<Record<string, string>>({});
 
+// Avatar + nombre en una línea, para mostrar quién registró algo.
+export function AutorConAvatar({ nombre, tamano = 22 }: { nombre?: string; tamano?: number }) {
+  if (!nombre) return <span>—</span>;
+  return (
+    <span className="inline-flex min-w-0 max-w-full items-center gap-2 align-middle">
+      <AvatarUsuario nombre={nombre} tamano={tamano} />
+      <span className="truncate font-medium text-fg">{nombre}</span>
+    </span>
+  );
+}
+
 // Avatar redondo de un usuario: la imagen que eligió o, si no eligió
 // ninguna, su inicial sobre su color.
 export default function AvatarUsuario({

@@ -11,6 +11,7 @@ import {
   CalendarDays,
   MapPin,
 } from "../lib/iconos";
+import { AutorConAvatar } from "./AvatarUsuario";
 
 export type Turno = "mediodia" | "noche";
 export type Ubicacion = "interior" | "exterior";
@@ -497,7 +498,12 @@ function SlotDetailModal({
                     </div>
                   </div>
                   {reserva.emailCliente && <Dato titulo="Mail" valor={reserva.emailCliente} />}
-                  <Dato titulo="Registrado por" valor={reserva.autor} />
+                  <div className="min-w-0">
+                    <p className="text-xs text-subtle">Registrado por</p>
+                    <div className="mt-1 text-sm">
+                      <AutorConAvatar nombre={reserva.autor} tamano={24} />
+                    </div>
+                  </div>
                   <Dato titulo="Fecha de registro" valor={formatearHora(reserva.fechaCreacion)} />
                 </div>
 
@@ -571,9 +577,9 @@ function SlotDetailModal({
                 />
               </div>
 
-              <p className="text-xs text-subtle">
-                Firma: <span className="text-fg">{usuario.nombre}</span>
-              </p>
+              <div className="flex items-center gap-2 text-xs text-subtle">
+                Firma <AutorConAvatar nombre={usuario.nombre} tamano={24} />
+              </div>
 
               <div className="flex gap-3 pt-1">
                 <button

@@ -11,6 +11,7 @@ import {
   MENSAJE_SIN_CONTADOR,
   MENSAJE_TORRE_NO_DETERMINADA,
 } from "./Ute";
+import { AutorConAvatar } from "./AvatarUsuario";
 
 interface Usuario {
   nombre: string;
@@ -733,17 +734,11 @@ export function NewIngresoModal({
             </div>
           )}
 
-          <p className="text-xs text-subtle">
-            {esEdicion ? (
-              <>
-                Registrado por <span className="text-fg">{ingresoInicial.autor}</span>
-              </>
-            ) : (
-              <>
-                Firma del funcionario: <span className="text-fg">{usuario.nombre}</span> · se registra al confirmar
-              </>
-            )}
-          </p>
+          <div className="flex items-center gap-2 text-xs text-subtle">
+            {esEdicion ? "Registrado por" : "Firma del funcionario"}
+            <AutorConAvatar nombre={esEdicion ? ingresoInicial.autor : usuario.nombre} tamano={24} />
+            {!esEdicion && "· se registra al confirmar"}
+          </div>
 
           <div className="mt-2 flex gap-2">
             <button

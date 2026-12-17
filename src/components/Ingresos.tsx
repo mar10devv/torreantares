@@ -5,6 +5,7 @@ import { normalizarMatricula, type Vehiculo } from "./Cocheras";
 import type { Contacto } from "./Contactos";
 import { buscarResidenteActivo } from "./PropietariosInquilinos";
 import GrillaOcupacion from "./GrillaOcupacion";
+import AvatarUsuario from "./AvatarUsuario";
 import {
   crearIngresoEnDB,
   obtenerIngresosDeDB,
@@ -391,15 +392,21 @@ function IngresoCard({
 
       {/* Pie: firma + acciones */}
       <div className="flex items-center justify-between gap-3 border-t border-line pt-4">
-        <p className="text-[12px] text-subtle">
-          Registrado por <span className="text-muted">{ingreso.autor}</span> ·{" "}
-          {new Date(ingreso.fechaCreacion).toLocaleString("es-UY", {
-            day: "2-digit",
-            month: "2-digit",
-            hour: "2-digit",
-            minute: "2-digit",
-          })}
-        </p>
+        <div className="flex min-w-0 items-center gap-2.5">
+          <AvatarUsuario nombre={ingreso.autor ?? ""} tamano={32} />
+          <div className="min-w-0 leading-tight">
+            <p className="truncate text-[13px] font-medium">{ingreso.autor}</p>
+            <p className="mt-0.5 text-[12px] text-subtle">
+              Registró el{" "}
+              {new Date(ingreso.fechaCreacion).toLocaleString("es-UY", {
+                day: "2-digit",
+                month: "2-digit",
+                hour: "2-digit",
+                minute: "2-digit",
+              })}
+            </p>
+          </div>
+        </div>
 
         {!ingreso.finalizado && (
           <div className="flex shrink-0 flex-wrap justify-end gap-2">
